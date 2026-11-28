@@ -23,6 +23,7 @@
  * column, beam, slab or footing are drawn, and the best-fitting shift of the expected silhouette is within 10 px
  * (about 0.5 degree; the QR pose alone measured 1-6 px).
  */
+import { PNG } from 'pngjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { chromium, devices, expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
@@ -135,8 +136,13 @@ function watchConsole(page: Page): string[] {
   return out
 }
 
-async function openLive(page: Page, anchorId: string, query = ''): Promise<void> {
-  await page.goto(`${BASE}/a/site/${anchorId}${query}`)
+/**
+ * The alignment tests compare what is drawn with the model's own silhouette, so the ground grid (scene/groundGrid.ts)
+ * is off unless a test asks for it with `grid: true`.
+ */
+async function openLive(page: Page, anchorId: string, query = '', o: { grid?: boolean } = {}): Promise<void> {
+  const q = o.grid ? query : `${query}${query.includes('?') ? '&' : '?'}grid=0`
+  await page.goto(`${BASE}/a/site/${anchorId}${q}`)
   await expect(page.locator('.live-start h1')).toBeVisible({ timeout: 20_000 })
   await H.installMotionDriver(page, manifest.stamp)
 }
@@ -436,6 +442,34 @@ test('P1 no code at all: No code in view, then the 5 s tips; Check as-built stay
   st = await H.liveState(page)
   expect(st.badge).toBe('No code in view')
   await page.screenshot({ path: path.join(OUT, 'p1-nocode-tips.png') })
+  expect(errors, errors.join('\n')).toEqual([])
+})
+
+test('Ground grid: from the standing spot the grid runs under the viewer, with the ring below the code', async () => {
+  browser = await launch('p1-x')
+  const page = await (await ipad(browser, { calibrated: true })).newPage()
+  const errors = watchConsole(page)
+  await openLive(page, 'P1', '', { grid: true })
+  await startCamera(page)
+  await waitBadge(page, /^Alignment: /)
+  await page.waitForTimeout(1500)
+  const shot = await H.overlayShot(page) // the camera picture blacked out: only what the overlay draws
+  writeFileSync(path.join(OUT, 'p1-ground-grid-overlay.png'), shot.png)
+  await page.screenshot({ path: path.join(OUT, 'p1-ground-grid-page.png') })
+  const img = PNG.sync.read(shot.png)
+  let grid = 0
+  let mark = 0
+  for (let y = Math.round(img.height * 0.62); y < img.height; y++) { // the ground, below the footings
+    for (let x = 0; x < img.width; x++) {
+      const i = 4 * (y * img.width + x)
+      const [r, g, b] = [img.data[i], img.data[i + 1], img.data[i + 2]]
+      if (b > 110 && g > 70 && r < 60 && b > g) grid++
+      if (r > 180 && g > 60 && g < 150 && b < 70) mark++
+    }
+  }
+  console.log('ground grid', JSON.stringify({ grid, mark }))
+  expect(grid, 'grid-coloured pixels on the ground').toBeGreaterThan(1500)
+  expect(mark, 'the orange ring below the code and the line to the standing spot').toBeGreaterThan(60)
   expect(errors, errors.join('\n')).toEqual([])
 })
 

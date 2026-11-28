@@ -17,6 +17,12 @@ import { C_FROM_DEVICE } from './motion'
 
 /** Camera position smoothing (metres): firm at rest, where a centimetre shows on near elements, looser when walking. */
 export const FUSION_POSITION_PARAMS: OneEuroParams = { minCutoff: 0.3, beta: 1.5, dCutoff: 1 }
+/**
+ * The same for a desk sheet (a 1:100 model read from 30-50 cm). The camera is three to four times closer, so its
+ * position is known three to four times better in metres, and a centimetre of lag shows three to four times larger on
+ * screen: the life-size setting made the model trail the camera by about a second there.
+ */
+export const DESK_POSITION_PARAMS: OneEuroParams = { minCutoff: 1, beta: 5, dCutoff: 1 }
 const QUALITY_WEIGHT: Record<Quality, number> = { good: 1, fair: 0.25, poor: 0.05 }
 
 export type FusionOptions = {
@@ -30,6 +36,8 @@ export type FusionOptions = {
   historyMs?: number
   /** No sensor sample for this long: the sensors are off (ms). */
   staleMs?: number
+  /** Camera position smoothing (FUSION_POSITION_PARAMS; DESK_POSITION_PARAMS for a desk sheet). */
+  position?: OneEuroParams
 }
 
 export class PoseFusion {
@@ -40,11 +48,18 @@ export class PoseFusion {
   private jump: { q: Quat; n: number } | null = null
   private resets: number[] = []
   private p: Vec3 | null = null
-  private readonly pf = new OneEuroVector(FUSION_POSITION_PARAMS)
+  private readonly pf: OneEuroVector
   private readonly o: Required<FusionOptions>
+  private outliers = 0
 
   constructor(opts: FusionOptions = {}) {
-    this.o = { memoryS: 30, outlierDeg: 6, jumpFrames: 8, historyMs: 1000, staleMs: 500, ...opts }
+    this.o = { memoryS: 30, outlierDeg: 6, jumpFrames: 8, historyMs: 1000, staleMs: 500, position: FUSION_POSITION_PARAMS, ...opts }
+    this.pf = new OneEuroVector(this.o.position)
+  }
+
+  /** For the on-screen diagnostics (?diag=1): how settled the code's orientation is and how often it was contradicted. */
+  diagnostics(): { weight: number; resets: number; outliers: number; pending: number } {
+    return { weight: this.weight, resets: this.resets.length, outliers: this.outliers, pending: this.jump?.n ?? 0 }
   }
 
   /** A device -> world rotation from the motion sensors, stamped in ms (performance.now()). */
@@ -114,6 +129,7 @@ export class PoseFusion {
     const limit = (Math.max(this.o.outlierDeg, 3 * distanceM) * Math.PI) / 180
     if (this.weight >= 0.5 && angle(qi, this.q) > limit) {
       // An outlier. Several in a row that agree with each other are a real jump: re-anchor on them.
+      this.outliers++
       if (this.jump && angle(align(qi, this.jump.q), this.jump.q) < limit) {
         this.jump = { q: nlerp(this.jump.q, align(qi, this.jump.q), 1 / (this.jump.n + 1)), n: this.jump.n + 1 }
       } else {

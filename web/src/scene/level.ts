@@ -19,6 +19,13 @@ export function upInGlCamera(D: Mat3): Vec3 {
  * Column-major 4x4 (IFC -> GL camera, uniform scale allowed) rotated about the IFC point `pivot` so that IFC +Z
  * maps onto `up`. Returns null when that takes more than `maxDeg`.
  */
+/** How far the model's up (IFC +Z in the matrix `m`) is from `up`, in degrees; null when either is degenerate. */
+export function tiltFromUpDeg(m: ArrayLike<number>, up: Vec3): number | null {
+  const z = unit([m[8], m[9], m[10]])
+  const u = unit(up)
+  return z && u ? (Math.atan2(Math.hypot(...cross(z, u)), dot(z, u)) * 180) / Math.PI : null
+}
+
 export function levelModelMatrix(m: ArrayLike<number>, pivot: Vec3, up: Vec3, maxDeg = LEVEL_MAX_DEG): number[] | null {
   const z = unit([m[8], m[9], m[10]])
   const u = unit(up)
