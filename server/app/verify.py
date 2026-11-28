@@ -60,6 +60,7 @@ UPGRADE_CONFIDENCE = 0.75
 # "moved" close-up was wrong 30 times out of 30 in the logged sweeps, and on beams 9 out of 9 (28 Nov): it is the
 # overlay's alignment error. On columns it caught the moved ones the first pass had passed.
 MOVABLE_CLASSES = {"IfcColumn"}
+COLUMN_MIN_BOX = 0.025  # a column gets its own close-up from 2.5% of the frame up (B2 was 3.0-3.5% wherever it was missed)
 # A flag is dropped to "can't judge" when the close-up is this sure it cannot see the element: in the logged sweeps
 # that was 8 false alarms (elements behind site clutter) and no real defect.
 UNSEEN_CONFIDENCE = 0.75
@@ -164,13 +165,22 @@ def is_thin(v: Any) -> bool:
     return v.ifc_class in THIN_CLASSES or _box_area(v.box) < SMALL_BOX
 
 
-def quiet_candidates(ctx: CheckContext, limit: int = MAX_QUIET, scope: str = "thin") -> list[int]:
+def quiet_candidates(ctx: CheckContext, limit: int = MAX_QUIET, scope: str = "thin", columns: int = 0) -> list[int]:
     """Thin or small marks, smallest first: the ones a full-frame look most often passes by mistake. They don't depend
-    on the first pass, so their close-ups start with it. With scope "all" every other mark follows, smallest first."""
-    marks = sorted((_box_area(v.box), v.mark) for v in ctx.visible if is_thin(v))
+    on the first pass, so their close-ups start with it. With scope "all" every other mark follows, smallest first.
+
+    `columns`: up to this many columns go first, the largest in the picture first. A column standing beside its
+    outline is the costliest miss, and a full-frame look passes it when the view is turned or tilted (29 Nov: column B2,
+    60 cm off, passed at 0.97 from P1 looking up; its close-up had caught it every time it was asked)."""
+    # Only columns that fill enough of the picture to be judged: a far one stands half behind its neighbours, and its
+    # close-up then reports the neighbour as "the column, beside its outline" (3 false alarms in 40 checks, 29 Nov).
+    first = sorted(((-_box_area(v.box), v.mark) for v in ctx.visible
+                    if v.ifc_class in MOVABLE_CLASSES and _box_area(v.box) >= COLUMN_MIN_BOX))[:max(0, columns)]
+    taken = {m for _, m in first}
+    marks = sorted((_box_area(v.box), v.mark) for v in ctx.visible if is_thin(v) and v.mark not in taken)
     if scope == "all":
-        marks += sorted((_box_area(v.box), v.mark) for v in ctx.visible if not is_thin(v))
-    return [m for _, m in marks][:limit]
+        marks += sorted((_box_area(v.box), v.mark) for v in ctx.visible if not is_thin(v) and v.mark not in taken)
+    return ([m for _, m in first] + [m for _, m in marks])[:limit]
 
 
 def build_verify_request(mark: int, task: dict, render_crop: bytes, overlay_crop: Optional[bytes], photo_crop: bytes, *,
@@ -429,7 +439,7 @@ def checked(first_pass: Callable[[], dict], photo_jpeg: bytes, render_png: bytes
         if cfg.scene:
             scene_future = pool.submit(read_scene)
         limit = max(cfg.max_quiet, gemini_client.MAX_MARKS) if cfg.scope == "all" else cfg.max_quiet  # "all" means all
-        quiet = quiet_candidates(ctx, limit, cfg.scope) if mode != "downgrade" else []
+        quiet = quiet_candidates(ctx, limit, cfg.scope, cfg.columns) if mode != "downgrade" else []
         futures = {m: pool.submit(one, m) for m in quiet}
         out = first_pass()
         timing["first_pass_s"] = round(time.monotonic() - t0, 2)
@@ -449,15 +459,26 @@ def checked(first_pass: Callable[[], dict], photo_jpeg: bytes, render_png: bytes
         notes: list[str] = [scene.summary(scene_state["objects"])] if cfg.scene else []
         looks: list[dict] = []
         findings = dict(raw_findings)
+
+        def unconfirmed(mark: int) -> str:
+            """With VERIFY_TWO_LOOKS, a flag whose closer look never came back is not shown as a finding: of the flags
+            only one look supported, 12 of 20 were false alarms (29 Nov), against 1 of 127 where two looks agreed."""
+            before = _status(raw_findings.get(mark))
+            if not cfg.two_looks or mode == "upgrade" or before not in DEVIATIONS:
+                return ""
+            findings[mark] = {**raw_findings[mark], "status": "cannot_judge", "confidence": 0.5,
+                              "offset": {"direction": "none", "approx_cm": 0},
+                              "explanation": "Flagged at first look, but the closer look did not finish. Check again, or from another spot."}
+            return f": {before} -> cannot_judge (no closer look)"
         for mark in sorted(futures):
             fut = futures[mark]
             if not fut.done():
-                notes.append(f"verify: mark {mark} ran out of time")
+                notes.append(f"verify: mark {mark} ran out of time" + unconfirmed(mark))
                 continue
             try:
                 answer = fut.result()
             except Exception as err:  # noqa: BLE001 - one failed look leaves its mark as the first pass said
-                notes.append(f"verify: mark {mark} failed ({getattr(err, 'kind', type(err).__name__)})")
+                notes.append(f"verify: mark {mark} failed ({getattr(err, 'kind', type(err).__name__)})" + unconfirmed(mark))
                 continue
             with usage_lock:
                 for key, val in answer["usage"].items():
