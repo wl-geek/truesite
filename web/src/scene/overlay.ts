@@ -21,10 +21,10 @@ import { applyProjection } from './arCamera'
 import { effectiveQrSize, poseAnchor, searchingSeconds } from './arMath'
 import { releaseRenderer, watchContextLoss } from './glContext'
 import type { LoadedModel } from './loadModel'
-import { PoseFusion } from './fusion'
+import { DESK_POSITION_PARAMS, PoseFusion } from './fusion'
 import { applyConstructionLook, type ConstructionLook } from './look'
 import { type Paint } from './palette'
-import { levelModelMatrix, upInGlCamera } from './level'
+import { levelModelMatrix, tiltFromUpDeg, upInGlCamera } from './level'
 import { deviceRotation, deviceStill, lookAroundPose, LOOK_AROUND_MAX_S, nextLock, screenAngleDeg, type MotionLock, type MotionSample } from './motion'
 import { CornerStabilizer } from './cornerFilter'
 import { followRegion, fullFrame, regionToVideo, type Region } from './roi'
@@ -101,6 +101,8 @@ export type Overlay = {
   setQrSizeCorrection(factor: number): void
   /** Every detection of THIS anchor's code: corners in video px (used by calibration). */
   onCorners(cb: (corners: Point2[], videoW: number, videoH: number) => void): () => void
+  /** One line on how this frame was posed, for `?diag=1` (read off a screen recording when the model jumps). */
+  diagnostics(): string
   dispose(): void
 }
 
@@ -191,12 +193,20 @@ export function createOverlay(o: OverlayOptions): Overlay {
   }
   if (o.motion) window.addEventListener('deviceorientation', onOrientation)
 
-  const fusion = o.motion ? new PoseFusion() : null
+  // A desk sheet is read from 30-50 cm: its camera position follows the hand faster (fusion.ts DESK_POSITION_PARAMS).
+  const fusion = o.motion ? new PoseFusion(anchor.scale < 1 ? { position: DESK_POSITION_PARAMS } : {}) : null
   const lagMs = frameLagMs(window.location.search)
   const pAnchor = poseAnchor(anchor)
   // Gravity levelling (scene/level.ts): with the motion sensors on, the model's up is the real up, rotated about the code.
   const pivot = anchor.position_m
-  const levelledBy = (m: number[], D: Mat3 | null): number[] => (o.motion && D ? levelModelMatrix(m, pivot, upInGlCamera(D)) ?? m : m)
+  let levelDeg: number | null = null // the last levelling correction asked for (diagnostics)
+  let detections = 0
+  const levelledBy = (m: number[], D: Mat3 | null): number[] => {
+    if (!o.motion || !D) return m
+    const up = upInGlCamera(D)
+    levelDeg = tiltFromUpDeg(m, up)
+    return levelModelMatrix(m, pivot, up) ?? m
+  }
   const levelled = (m: number[]): number[] => levelledBy(m, deviceR)
   /** Posed by the fusion this frame: sensors live, a trusted estimate, and the code seen within LOOK_AROUND_MAX_S. */
   const fused = (nowMs: number): boolean => fusion !== null && fusion.hasEstimate() && fusion.trusted(nowMs)
@@ -290,6 +300,7 @@ export function createOverlay(o: OverlayOptions): Overlay {
     const noisePx = CORNER_NOISE_PX * (region.sw / region.outW)
     const tracked = tracker.update(corners && steady.update(corners, tSec, noisePx), tSec, noisePx)
     if (tracked) {
+      detections++
       lastSeen = tSec
       last = { pose: { R: tracked.raw.R, t: tracked.raw.t }, K, quality: tracked.quality, corners: corners!, videoW: vw, videoH: vh, tSec }
       if (feedsFusion(recent)) fusion?.addDetection(tracked.raw, tracked.quality, tracked.provisional, tracked.raw.distanceM, frameMs)
@@ -440,6 +451,17 @@ export function createOverlay(o: OverlayOptions): Overlay {
     onCorners(cb) {
       cornerListeners.add(cb)
       return () => cornerListeners.delete(cb)
+    },
+    diagnostics() {
+      const f = fusion?.diagnostics()
+      const gap = Math.round(performance.now() - lastSeen * 1000)
+      return [
+        `by ${posedBy}`, `mode ${state.mode}`, `q ${state.quality ?? '-'}${state.provisional ? ' prov' : ''}`,
+        `seen ${Number.isFinite(gap) ? gap : '-'} ms ago`, `reads ${detections}`, `read ${state.detectMs === null ? '-' : Math.round(state.detectMs)} ms`,
+        f ? `w ${f.weight.toFixed(2)} out ${f.outliers} pend ${f.pending} resets ${f.resets}` : 'no sensors',
+        `level ${levelDeg === null ? '-' : levelDeg.toFixed(1)} deg`, `still ${steady.stillFor(performance.now() / 1000).toFixed(1)} s`,
+        `${video.videoWidth}x${video.videoHeight} f ${Math.round(K.f)}`,
+      ].join(' | ')
     },
     dispose() {
       this.stop()

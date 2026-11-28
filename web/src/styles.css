@@ -544,3 +544,6 @@ body {
 .report-high h3 { color: var(--sev-high); }
 .report-medium h3 { color: #b4470a; }
 .report-low h3 { color: var(--steel); }
+
+/* ?diag=1: how each frame is posed, small enough to leave the view clear */
+.live-diag { position: absolute; left: 8px; right: 8px; top: 96px; margin: 0; padding: 4px 8px; font: 11px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; color: #fff; background: rgba(11, 20, 33, 0.7); border-radius: 6px; pointer-events: none; z-index: 3; }

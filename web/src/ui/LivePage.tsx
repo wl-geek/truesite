@@ -16,6 +16,7 @@ import {
   walkInsideFirst,
 } from '../scene/arMath'
 import { evalPointsUrl, makeEvalMarkers, parseEvalPoints } from '../scene/evalMarkers'
+import { gridWanted, makeGroundGrid, planGrid } from '../scene/groundGrid'
 import { paintOf } from '../scene/palette'
 import { disposePins, makePins } from '../scene/pins'
 import { pickUsdzRadius, usdzPlan } from '../scene/usdzVariants'
@@ -110,6 +111,13 @@ export function LivePage({ projectId, anchorId }: LivePageProps) {
   const [draftFor, setDraftFor] = useState<Finding | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [calibrating, setCalibrating] = useState(false)
+  // ?diag=1: one line on how each frame is posed, to read off a screen recording when the model jumps or shakes.
+  const [diag, setDiag] = useState('')
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('diag') !== '1') return
+    const id = window.setInterval(() => setDiag(overlayRef.current?.diagnostics() ?? ''), 100)
+    return () => window.clearInterval(id)
+  }, [])
   const [showControls, setShowControls] = useState(false)
   const [usdz, setUsdz] = useState<Blob | string | null>(null)
   // Quick Look has no View distance slider: this picks the build-time distance variant instead (null = all).
@@ -152,6 +160,12 @@ export function LivePage({ projectId, anchorId }: LivePageProps) {
         // ?eval=1 (site) or ?eval=room: green crosses at the taped points (spec 10, eval/README.md section 1)
         const points = parseEvalPoints(await fetch(evalUrl).then((r) => (r.ok ? r.json() : [])).catch(() => []))
         model.ifcRoot.add(makeEvalMarkers(points))
+      }
+      if (gridWanted(window.location.search)) {
+        // The ground under the viewer's feet (scene/groundGrid.ts), around the footprint of everything in the model.
+        const xs = project.elements.flatMap((e) => [e.bbox_m[0][0], e.bbox_m[1][0]])
+        const ys = project.elements.flatMap((e) => [e.bbox_m[0][1], e.bbox_m[1][1]])
+        if (xs.length) model.ifcRoot.add(makeGroundGrid(planGrid(anchor, [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]), anchor.scale))
       }
       if (cancelled) disposeModel(model)
       else setLoaded({ project, anchor, model })
@@ -624,6 +638,7 @@ export function LivePage({ projectId, anchorId }: LivePageProps) {
           </div>
         )}
 
+        {running && diag && <pre className="live-diag" aria-hidden="true">{diag}</pre>}
         {running && calibrating && overlayRef.current && loaded && (
           <div className="live-calib">
             <CalibrationPanel overlay={overlayRef.current} anchorId={loaded.anchor.anchor_id} qrSizeM={loaded.anchor.qr_size_m}
