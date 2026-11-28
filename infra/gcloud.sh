@@ -207,9 +207,15 @@ deploy() {
   # the weaker model and found nothing. So it is opt-in until the project's Gemini quota allows it:
   #   VERIFY_SCOPE=all VERIFY_CONFIRM=1 VERIFY_SCENE=1 VERIFY_HEDGE_MS=5000 VERIFY_GRACE_MS=14000 VERIFY_WORKERS=24 make deploy
   # Its settings (config.VerifySettings), passed on when set: VERIFY_GRACE_MS=8000 make deploy.
+  # What a plain deploy runs, as measured on 29 Nov (two-looks-2026-11-29.md): a flag is shown only when two looks
+  # support it, the largest columns in view get a close-up of their own, and a slow close-up is asked a second time.
+  # About 20 Gemini calls and US$0.07 a check; three checks at the same moment were not rate limited.
+  local VERIFY_CONFIRM="${VERIFY_CONFIRM:-1}" VERIFY_COLUMNS="${VERIFY_COLUMNS:-4}" VERIFY_TWO_LOOKS="${VERIFY_TWO_LOOKS:-1}"
+  local VERIFY_HEDGE_MS="${VERIFY_HEDGE_MS:-4000}" VERIFY_GRACE_MS="${VERIFY_GRACE_MS:-10000}" VERIFY_MAX_QUIET="${VERIFY_MAX_QUIET:-20}"
   local name
   for name in VERIFY_MODEL VERIFY_TIMEOUT_MS VERIFY_GRACE_MS VERIFY_MAX_QUIET VERIFY_MAX_LATE VERIFY_WORKERS \
-              VERIFY_PHOTO_RESOLUTION VERIFY_SCOPE VERIFY_CONFIRM VERIFY_SCENE VERIFY_SCENE_WAIT_MS VERIFY_HEDGE_MS; do
+              VERIFY_PHOTO_RESOLUTION VERIFY_SCOPE VERIFY_CONFIRM VERIFY_SCENE VERIFY_SCENE_WAIT_MS VERIFY_HEDGE_MS \
+              VERIFY_COLUMNS VERIFY_TWO_LOOKS; do
     [ -z "${!name:-}" ] || env="$env,$name=${!name}"
   done
   env="$env,APP_VERSION=$(app_version)"

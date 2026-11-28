@@ -92,7 +92,8 @@ def stub(tmp_path: Path):
                     "STUB_LOG": str(log), "STUB_STATE": str(state), **env}
         for var in ("BASE_URL", "BILLING_ACCOUNT", "GEMINI_BACKEND", "CLOUDSDK_CORE_PROJECT", "CPU", "MEMORY",
                     "VERIFY_MODEL", "VERIFY_TIMEOUT_MS", "VERIFY_GRACE_MS", "VERIFY_MAX_QUIET", "VERIFY_MAX_LATE",
-                    "VERIFY_WORKERS", "VERIFY_PHOTO_RESOLUTION", "VERIFY_SCOPE", "VERIFY_CONFIRM", "VERIFY_SCENE", "VERIFY_SCENE_WAIT_MS", "VERIFY_HEDGE_MS", "APP_VERSION"):
+                    "VERIFY_WORKERS", "VERIFY_PHOTO_RESOLUTION", "VERIFY_SCOPE", "VERIFY_CONFIRM", "VERIFY_SCENE", "VERIFY_SCENE_WAIT_MS", "VERIFY_HEDGE_MS",
+                    "VERIFY_COLUMNS", "VERIFY_TWO_LOOKS", "APP_VERSION"):
             if var not in env:
                 full_env.pop(var, None)
         return subprocess.run([BASH, str(SCRIPT), *args], cwd=repo, env=full_env, capture_output=True, text=True,
@@ -138,7 +139,9 @@ def test_deploy_passes_the_second_look_settings_and_the_instance_size_when_set(s
     run, log = stub
     assert run("deploy").returncode == 0
     [plain] = calls(log, "gcloud run deploy")
-    assert "--cpu 1 " in plain and "--memory 1Gi " in plain and "VERIFY_" not in plain  # the code's own, lighter look
+    assert "--cpu 1 " in plain and "--memory 1Gi " in plain
+    # A plain deploy runs the check as measured on 29 Nov: two looks behind every flag, close-ups for the largest columns.
+    assert "CHECK_VERIFY=1,VERIFY_GRACE_MS=10000,VERIFY_MAX_QUIET=20,VERIFY_CONFIRM=1,VERIFY_HEDGE_MS=4000,VERIFY_COLUMNS=4,VERIFY_TWO_LOOKS=1," in plain
     log.write_text("")
     r = run("deploy", VERIFY_GRACE_MS="8000", VERIFY_MODEL="gemini-3.6-flash", CPU="2", MEMORY="2Gi")
     assert r.returncode == 0, r.stderr

@@ -154,6 +154,11 @@ class VerifySettings:
     scope: str = "thin"
     # A flag the first pass did not raise needs a second, wider close-up that agrees before it is shown.
     confirm: bool = False
+    # Up to this many columns in view get a close-up alongside the first pass, the largest first (0: only when flagged).
+    columns: int = 0
+    # A flag is shown only when two looks support it: one whose close-up failed or ran out of time becomes
+    # "can't judge" with the reason.
+    two_looks: bool = False
     # First list what is on site but not in the design (app/scene.py) and tell each close-up what stands at its
     # element; the close-ups wait at most scene_wait_ms for that list.
     scene: bool = False
@@ -177,6 +182,8 @@ class VerifySettings:
             workers=max(1, _int("VERIFY_WORKERS", d.workers)),
             scope=_choice("VERIFY_SCOPE", d.scope, VERIFY_SCOPES),
             confirm=_flag("VERIFY_CONFIRM"),
+            columns=max(0, _int("VERIFY_COLUMNS", d.columns)),
+            two_looks=_flag("VERIFY_TWO_LOOKS"),
             scene=_flag("VERIFY_SCENE"),
             scene_wait_ms=max(0, _int("VERIFY_SCENE_WAIT_MS", d.scene_wait_ms)),
             hedge_ms=max(0, _int("VERIFY_HEDGE_MS", d.hedge_ms)),

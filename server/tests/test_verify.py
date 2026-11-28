@@ -445,3 +445,51 @@ def test_no_close_up_thread_is_left_waiting_after_the_check_returns(monkeypatch:
     while clock.monotonic() < deadline and any(t.name.startswith("verify_") for t in threading.enumerate()):
         clock.sleep(0.1)
     assert not [t.name for t in threading.enumerate() if t.name.startswith("verify_")]
+
+
+def _with_columns() -> CheckContext:
+    visible = CTX.model_dump()["visible"] + [
+        {"mark": 5, "guid": GUID_WALL, "ifc_class": "IfcColumn", "name": "RC column B2", "box": [200, 300, 900, 380]},
+        {"mark": 6, "guid": GUID_DOOR, "ifc_class": "IfcColumn", "name": "RC column C3", "box": [400, 600, 700, 640]},
+    ]
+    return CheckContext.model_validate({**CTX.model_dump(), "visible": visible})
+
+
+def test_quiet_candidates_put_the_largest_columns_first_when_asked() -> None:
+    # A column beside its outline is the costliest miss; from a turned view the full-frame look passed B2 at 0.97.
+    ctx = _with_columns()
+    assert verify.quiet_candidates(ctx) == [4, 3]  # unchanged unless VERIFY_COLUMNS is set
+    assert verify.quiet_candidates(ctx, columns=6) == [5, 4, 3]  # mark 6 is too small in the picture (below)
+    assert verify.quiet_candidates(ctx, columns=1) == [5, 4, 3]
+    assert verify.quiet_candidates(ctx, limit=3, columns=6) == [5, 4, 3]
+
+
+def test_a_far_column_gets_no_close_up_of_its_own() -> None:
+    # Mark 6 covers 1.2% of the frame: too small to judge apart from its neighbours.
+    ctx = _with_columns()
+    assert [v.mark for v in ctx.visible if v.ifc_class == "IfcColumn" and verify._box_area(v.box) < verify.COLUMN_MIN_BOX] == [6]
+    assert 6 not in verify.quiet_candidates(ctx, columns=6)
+
+
+def test_with_two_looks_a_flag_whose_close_up_failed_is_not_shown_as_a_finding() -> None:
+    # 29 Nov: of the flags only one look supported, 12 of 20 were false alarms; where two looks agreed, 1 of 127.
+    first = [finding(1, "present_ok"), finding(2, "misplaced"), finding(3, "present_ok"), finding(4, "present_ok")]
+    client = Scripted(first, {2: ValueError("boom"), 3: verdict("present_ok"), 4: verdict("present_ok")})
+    out, _usage, notes = verify.checked(lambda: first_pass(client), JPEG, PNG, JPEG, CTX, client=client,
+                                        settings=VerifySettings(two_looks=True, grace_ms=3000))
+    found = {f["mark"]: f for f in out["result"]["findings"]}
+    assert found[2]["status"] == "cannot_judge"
+    assert "closer look did not finish" in found[2]["explanation"]
+    assert any(n.startswith("verify: mark 2 failed") and n.endswith("misplaced -> cannot_judge (no closer look)") for n in notes)
+    # Without the setting the first pass's flag stands, as before.
+    client = Scripted(first, {2: ValueError("boom"), 3: verdict("present_ok"), 4: verdict("present_ok")})
+    out, _usage, _notes = verify.checked(lambda: first_pass(client), JPEG, PNG, JPEG, CTX, client=client,
+                                         settings=VerifySettings(grace_ms=3000))
+    assert {f["mark"]: f["status"] for f in out["result"]["findings"]}[2] == "misplaced"
+
+
+def test_the_column_and_two_looks_settings_come_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VERIFY_COLUMNS", "6")
+    monkeypatch.setenv("VERIFY_TWO_LOOKS", "1")
+    s = VerifySettings.from_env()
+    assert (s.columns, s.two_looks) == (6, True)
