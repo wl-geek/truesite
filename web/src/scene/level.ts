@@ -26,6 +26,36 @@ export function tiltFromUpDeg(m: ArrayLike<number>, up: Vec3): number | null {
   return z && u ? (Math.atan2(Math.hypot(...cross(z, u)), dot(z, u)) * 180) / Math.PI : null
 }
 
+/**
+ * A reading that stands this far from upright cannot be the code the model is locked on. It is another print of the
+ * same sheet (a spare lying on the floor or a table shows the same code) or a misread, and one of those re-anchored
+ * the whole model on its side whenever the tablet tilted down past the stand.
+ */
+export const OTHER_COPY_DEG = 25
+/** This many settled, upright readings make a lock that can tell another copy apart. */
+export const UPRIGHT_LOCK_READS = 5
+
+/**
+ * Remembers that the model is locked on a code whose model stands upright (within LEVEL_MAX_DEG of gravity), so that
+ * a later reading of the same code lying another way is ignored. `tiltDeg` is tiltFromUpDeg for that reading alone;
+ * null (no sensors) is never judged. Before the lock nothing is rejected: a sheet that really lies flat still shows.
+ */
+export class UprightLock {
+  private n = 0
+
+  rejects(tiltDeg: number | null): boolean {
+    return this.n >= UPRIGHT_LOCK_READS && tiltDeg !== null && tiltDeg > OTHER_COPY_DEG
+  }
+
+  accept(tiltDeg: number | null, provisional: boolean): void {
+    if (tiltDeg !== null && !provisional && tiltDeg <= LEVEL_MAX_DEG) this.n++
+  }
+
+  reset(): void {
+    this.n = 0
+  }
+}
+
 export function levelModelMatrix(m: ArrayLike<number>, pivot: Vec3, up: Vec3, maxDeg = LEVEL_MAX_DEG): number[] | null {
   const z = unit([m[8], m[9], m[10]])
   const u = unit(up)
