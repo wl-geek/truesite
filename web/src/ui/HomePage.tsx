@@ -198,38 +198,12 @@ export function HomePage() {
               </div>
             </details>
           </div>
-        </div>
-      </section>
 
-      <section id="model" className="home-section" aria-labelledby="model-title">
-        <div className="home-wrap">
-          <div className="home-section-head">
-            <div>
-              <p className="home-kicker">3D model · virtual demo · desk sheet</p>
-              <h2 id="model-title">No site? Three quicker ways in</h2>
-              <p className="home-sub">
-                Open the 3D model, step into the virtual demo, or put the building on your desk. Only the desk sheet
-                needs a print, and just one Letter page.
-              </p>
-            </div>
+          <div className="live-alt-head">
+            <h3 className="live-alt-title">No site? Two quicker ways in</h3>
+            <p className="home-sub">Step into the virtual demo, or put the building on your desk. Only the desk sheet needs a print, and just one Letter page.</p>
           </div>
           <ul className="home-cards live-alt-cards">
-            <li className="home-card way-model">
-              <ModelVisual />
-              <div className="way-model-copy">
-                <span className="home-card-tag home-card-tag-quiet">No print needed · any device</span>
-                <h3>The 3D model</h3>
-                <p>Orbit the BIM model, tap any element to see its data, and ask Gemini about it in plain language.</p>
-                <ul className="home-ticks">
-                  <li><Icon name="check" />Every element coloured by type: tap the colour key to hide or show a type</li>
-                  <li><Icon name="check" /><span>A plan view from above, and <span className="nowrap">X-ray</span> to see through the frame</span></li>
-                  <li><Icon name="check" />Your last check's findings, pinned on the model</li>
-                </ul>
-                <div className="home-card-actions">
-                  <Link to="/model" className="btn btn-primary">Open the 3D model</Link>
-                </div>
-              </div>
-            </li>
             <li className="home-card home-card-feature">
               <span className="home-card-tag">Start here · no print, no site</span>
               <Icon name="screen" />
@@ -253,7 +227,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section id="virtual" className="home-section home-band" aria-labelledby="virtual-title">
+      <section id="virtual" className="home-section" aria-labelledby="virtual-title">
         <div className="home-wrap">
           <div className="home-section-head">
             <div>
@@ -304,6 +278,35 @@ export function HomePage() {
               scaffolding and people around the work. You can also switch Site clutter on inside the demo.</span>
             <Link to={virtualDemoPathFor('P2', true)} className="btn">Open the cluttered site</Link>
           </p>
+        </div>
+      </section>
+
+      <section id="model" className="home-section home-band" aria-labelledby="model-title">
+        <div className="home-wrap">
+          <div className="home-section-head">
+            <div>
+              <p className="home-kicker">3D model · no print needed · any device</p>
+              <h2 id="model-title">The whole building, in 3D</h2>
+              <p className="home-sub">The same BIM model that live AR places on site and the virtual demo checks against, open in your browser.</p>
+            </div>
+          </div>
+          <ul className="home-cards model-cards">
+            <li className="home-card way-model">
+              <ModelVisual />
+              <div className="way-model-copy">
+                <h3>The 3D model</h3>
+                <p>Orbit the BIM model, tap any element to see its data, and ask Gemini about it in plain language.</p>
+                <ul className="home-ticks">
+                  <li><Icon name="check" />Every element coloured by type: tap the colour key to hide or show a type</li>
+                  <li><Icon name="check" /><span>A plan view from above, and <span className="nowrap">X-ray</span> to see through the frame</span></li>
+                  <li><Icon name="check" />Your last check's findings, pinned on the model</li>
+                </ul>
+                <div className="home-card-actions">
+                  <Link to="/model" className="btn btn-primary">Open the 3D model</Link>
+                </div>
+              </div>
+            </li>
+          </ul>
         </div>
       </section>
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { currentSection, isAtBottom, MIN_ROOM, NAV_ITEMS, type SectionTop } from './navSections'
 
 /** Section tops for a page scrolled by `y`: the sections start at these page offsets, in page order. */
-const PAGE = { how: 1400, live: 2000, model: 3600, virtual: 4300, checks: 5500, about: 6200 } as const
+const PAGE = { how: 1400, live: 2000, virtual: 3600, model: 4300, checks: 5500, about: 6200 } as const
 type Id = keyof typeof PAGE
 const at = (y: number): SectionTop<Id>[] => (Object.keys(PAGE) as Id[]).map((id) => ({ id, top: PAGE[id] - y }))
 /** The line the tops are measured against: a quarter of a 900 px screen under a 62 px bar. */
@@ -10,8 +10,8 @@ const LINE = 62 + 900 / 4
 
 describe('the nav, in page order', () => {
   it('lists every item once, in the order the start page shows its sections', () => {
-    expect(NAV_ITEMS.map((n) => n.id)).toEqual(['how', 'live', 'model', 'virtual', 'checks', 'about'])
-    expect(NAV_ITEMS.map((n) => n.label)).toEqual(['How it works', 'Live AR', '3D model', 'Virtual demo', 'Checks', 'About'])
+    expect(NAV_ITEMS.map((n) => n.id)).toEqual(['how', 'live', 'virtual', 'model', 'checks', 'about'])
+    expect(NAV_ITEMS.map((n) => n.label)).toEqual(['How it works', 'Live AR', 'Virtual demo', '3D model', 'Checks', 'About'])
   })
 
   it('gives the 3D model and Checks a page of their own, and no other item', () => {
@@ -37,7 +37,7 @@ describe('currentSection', () => {
       const cur = currentSection(at(y), LINE, false)
       if (cur && cur !== seen.at(-1)) seen.push(cur)
     }
-    expect(seen).toEqual(['how', 'live', 'model', 'virtual', 'checks', 'about'])
+    expect(seen).toEqual(['how', 'live', 'virtual', 'model', 'checks', 'about'])
     expect(seen).toEqual(NAV_ITEMS.map((n) => n.id))
   })
 
@@ -48,7 +48,7 @@ describe('currentSection', () => {
 
   it('leaves out a section that is not on the page', () => {
     const tops = at(PAGE.model).map((s) => (s.id === 'model' ? { ...s, top: null } : s))
-    expect(currentSection(tops, LINE, false)).toBe('live')
+    expect(currentSection(tops, LINE, false)).toBe('virtual') // the section before it stays current
     expect(currentSection([{ id: 'how', top: null }], LINE, false)).toBeNull()
     expect(currentSection([], LINE, true)).toBeNull()
   })
@@ -86,13 +86,13 @@ describe('currentSection on a window taller than the end of the page', () => {
       const cur = currentSection(at(y), 62 + vh / 4, isAtBottom({ scrollY: y, viewportHeight: vh, pageHeight: PAGE_HEIGHT }))
       if (cur && cur !== seen.at(-1)) seen.push(cur)
     }
-    expect(seen).toEqual(['how', 'live', 'model', 'virtual', 'about'])
+    expect(seen).toEqual(['how', 'live', 'virtual', 'model', 'about'])
   })
 
   it('visits every section in order all the same, each for at least the minimum room', () => {
     for (const vh of [3600, 4200, 5000]) {
       const { seen, spans } = scrollThrough(vh, PAGE_HEIGHT)
-      expect(seen, `${vh} px tall`).toEqual(['how', 'live', 'model', 'virtual', 'checks', 'about'])
+      expect(seen, `${vh} px tall`).toEqual(['how', 'live', 'virtual', 'model', 'checks', 'about'])
       expect(spans.get('checks'), `Checks on a ${vh} px window`).toBeGreaterThanOrEqual(MIN_ROOM - 10)
     }
   })
