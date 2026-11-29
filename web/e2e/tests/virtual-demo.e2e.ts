@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { BUG } from '../support/bugs'
-import { enterVirtualSite, expectClean, expect, FEATURED, PLANTED_TOTAL, recordCheckUploads, runVirtualCheck, stubGeminiFindsPlanted, test, VIEWPOINTS } from '../support/fixtures'
+import { COACH_START, enterVirtualSite, expectClean, expect, FEATURED, PLANTED_TOTAL, recordCheckUploads, runVirtualCheck, stubGeminiFindsPlanted, test, VIEWPOINTS } from '../support/fixtures'
 
 /** The 3D view's pixels (an element screenshot also shows what lies over it, so the coach card is masked). */
 const canvasShot = (page: Page) => page.locator('canvas.vs-canvas').screenshot({ mask: [page.locator('.vs-coach')] })
@@ -152,7 +152,27 @@ test.describe('virtual demo', () => {
     expectClean(log)
   })
 
-  test('every planted defect in the opening view gets a numbered mark on a tablet and a phone @handheld', async ({ page, log }, testInfo) => {
+  test('P3 opens level, on the code; Look up at the roof turns to the planted defects overhead @handheld', async ({ page, log }) => {
+    const marksOf = async () => {
+      const answer = page.waitForResponse((r) => r.url().endsWith('/api/check'))
+      await runVirtualCheck(page, 'P3')
+      return ((await (await answer).json()).result.findings as { name: string }[]).map((f) => f.name)
+    }
+    await enterVirtualSite(page, 'P3', { onTheCode: true })
+    await expect(page.locator('.vs-coach')).toContainText('a few defects are planted in the roof above you')
+    await expect(page.getByRole('button', { name: 'Start looking around' })).toHaveCount(0)
+    const level = await marksOf() // straight from the opening view: the roof is out of the picture
+    expect(level.filter((name) => (FEATURED.P3 as readonly string[]).includes(name)).length).toBeLessThan(FEATURED.P3.length)
+
+    await enterVirtualSite(page, 'P3', { onTheCode: true })
+    await page.getByRole('button', { name: 'Look up at the roof' }).click()
+    await expect(page.locator('.vs-coach')).toBeHidden()
+    await page.waitForTimeout(900) // the eased turn
+    expect(await marksOf()).toEqual(expect.arrayContaining([...FEATURED.P3]))
+    expectClean(log)
+  })
+
+  test('every planted defect in the view of the work gets a numbered mark on a tablet and a phone @handheld', async ({ page, log }, testInfo) => {
     test.skip(testInfo.project.name === 'desktop-chrome', 'the P1-P4 tests above check this on a laptop')
     const uploads = await recordCheckUploads(page)
     for (const v of VIEWPOINTS) {
@@ -375,7 +395,7 @@ test.describe('virtual demo', () => {
     for (let i = 0; i < 10; i++) {
       const v = VIEWPOINTS[i % VIEWPOINTS.length]
       await page.locator('#virtual .vp-card', { hasText: v.name }).click() // in-app navigation: one document throughout
-      await expect(page.getByRole('button', { name: 'Start looking around' })).toBeVisible({ timeout: 60_000 })
+      await expect(page.getByRole('button', { name: COACH_START })).toBeVisible({ timeout: 60_000 })
       await page.getByRole('button', { name: 'Exit' }).click()
       await expect(page).toHaveURL(/\/#virtual$/)
     }

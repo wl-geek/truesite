@@ -13,7 +13,7 @@ import { Box3, Matrix4, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 
 import type { Anchor as ApiAnchor } from '../api/types'
 import { grabRegion } from '../camera/camera'
 import { loadIntrinsics } from '../camera/intrinsics'
-import { estimatePose, modelMatrixIfc, PoseSmoother, PoseTracker, projectionMatrixGL, type Intrinsics, type Mat3, type OneEuroParams, type Point2, type Pose, type Quality } from '../pose'
+import { estimatePose, modelMatrixIfc, PoseSmoother, PoseTracker, projectionMatrixGL, type Intrinsics, type Mat3, type OneEuroParams, type Point2, type Pose, type Quality, type TrackedPose } from '../pose'
 import { parseAnchorLink } from '../qr/link'
 import type { QrResponse } from '../qr/protocol'
 import type { QrWorkerClient } from '../qr/qrClient'
@@ -21,7 +21,7 @@ import { applyProjection } from './arCamera'
 import { effectiveQrSize, poseAnchor, searchingSeconds } from './arMath'
 import { releaseRenderer, watchContextLoss } from './glContext'
 import type { LoadedModel } from './loadModel'
-import { DESK_POSITION_PARAMS, PoseFusion } from './fusion'
+import { DESK_LEAD_S, DESK_POSITION_PARAMS, PoseFusion } from './fusion'
 import { applyConstructionLook, type ConstructionLook } from './look'
 import { type Paint } from './palette'
 import { levelModelMatrix, tiltFromUpDeg, upInGlCamera, UprightLock } from './level'
@@ -148,6 +148,18 @@ export function feedsFusion(recent: readonly MotionSample[]): boolean {
 }
 
 /**
+ * One tracked detection into the fusion. While the device turns (feedsFusion), a detection leaves the code's
+ * orientation alone; at life size it is left out altogether, since turning on the spot doesn't move the camera. Round
+ * a desk sheet the person turns and moves at once, the whole way round: there the detection still says where the
+ * camera is, or the model would be left behind on the page until the turning stops.
+ */
+export function feedFusion(fusion: PoseFusion, tracked: Pick<TrackedPose, 'raw' | 'quality' | 'provisional'>, recent: readonly MotionSample[],
+  frameMs: number, desk: boolean): void {
+  if (feedsFusion(recent)) fusion.addDetection(tracked.raw, tracked.quality, tracked.provisional, tracked.raw.distanceM, frameMs)
+  else if (desk) fusion.addPosition(tracked.raw, frameMs)
+}
+
+/**
  * Look-around ran out (audit C-14): the motion sensors held the model, and the code has been out of view for
  * LOOK_AROUND_MAX_S. The coach then says so instead of giving the search tips. `held`: there was a lock or a fused pose.
  */
@@ -193,8 +205,10 @@ export function createOverlay(o: OverlayOptions): Overlay {
   }
   if (o.motion) window.addEventListener('deviceorientation', onOrientation)
 
-  // A desk sheet is read from 30-50 cm: its camera position follows the hand faster (fusion.ts DESK_POSITION_PARAMS).
-  const fusion = o.motion ? new PoseFusion(anchor.scale < 1 ? { position: DESK_POSITION_PARAMS } : {}) : null
+  // A desk sheet is walked round with the device in the hand: its camera position follows every reading, at once
+  // (fusion.ts DESK_POSITION_PARAMS, DESK_LEAD_S).
+  const desk = anchor.scale < 1
+  const fusion = o.motion ? new PoseFusion(desk ? { position: DESK_POSITION_PARAMS, leadMaxS: DESK_LEAD_S } : {}) : null
   const lagMs = frameLagMs(window.location.search)
   const pAnchor = poseAnchor(anchor)
   // Gravity levelling (scene/level.ts): with the motion sensors on, the model's up is the real up, rotated about the code.
@@ -319,7 +333,7 @@ export function createOverlay(o: OverlayOptions): Overlay {
       lastSeen = tSec
       upright.accept(tiltDeg, tracked.provisional)
       last = { pose: { R: tracked.raw.R, t: tracked.raw.t }, K, quality: tracked.quality, corners: corners!, videoW: vw, videoH: vh, tSec }
-      if (feedsFusion(recent)) fusion?.addDetection(tracked.raw, tracked.quality, tracked.provisional, tracked.raw.distanceM, frameMs)
+      if (fusion) feedFusion(fusion, tracked, recent, frameMs, desk)
       if (!fused(tSec * 1000)) { // posed every frame in tick() when fused
         model.ifcRoot.matrix.fromArray(levelled(modelMatrixIfc(pAnchor, tracked.smoothed)))
         model.ifcRoot.matrixWorldNeedsUpdate = true

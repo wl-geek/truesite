@@ -27,7 +27,7 @@ describe('the defects featured at each QR spot', () => {
   const els: { name: string; bbox_m: Bbox }[] = JSON.parse(readFileSync(new URL('../../../bim/models/site/elements.json', import.meta.url), 'utf8'))
   const byName = new Map(els.map((e) => [e.name, e]))
 
-  it('are two or three per spot, and each sits inside that spot\'s opening view (iPad landscape, 4:3)', async () => {
+  it('are two or three per spot, and each is in view when you look at that spot\'s work (iPad landscape, 4:3)', async () => {
     const { SITE_VIEWPOINTS } = await import('../ui/siteViewpoints')
     const halfV = 25 // HALF_FOV_SHORT_DEG in VirtualSite: half the field of view across the short side
     const halfH = (Math.atan(Math.tan((halfV * Math.PI) / 180) * (4 / 3)) * 180) / Math.PI
@@ -41,7 +41,7 @@ describe('the defects featured at each QR spot', () => {
         const [[x0, y0, z0], [x1, y1, z1]] = byName.get(d.element)!.bbox_m
         const p = [(x0 + x1) / 2 - eye[0], (y0 + y1) / 2 - eye[1], (z0 + z1) / 2 - eye[2]]
         const bearing = (((Math.atan2(p[1], p[0]) - yaw) * 180) / Math.PI + 540) % 360 - 180
-        const elev = (Math.atan2(p[2], Math.hypot(p[0], p[1])) * 180) / Math.PI - v.startPitchDeg
+        const elev = (Math.atan2(p[2], Math.hypot(p[0], p[1])) * 180) / Math.PI - v.workPitchDeg
         expect(Math.abs(bearing), `${v.id} ${d.element} bearing`).toBeLessThan(halfH - 2)
         expect(Math.abs(elev), `${v.id} ${d.element} elevation`).toBeLessThan(halfV - 2)
       }

@@ -40,7 +40,7 @@ import { ReportDialog } from './ReportDialog'
 import { Link } from './Link'
 import { OtherViewpoints } from './OtherViewpoints'
 import { ReloadPrompt } from './ReloadPrompt'
-import { SITE_VIEWPOINTS } from './siteViewpoints'
+import { openPitchDeg, SITE_VIEWPOINTS, workIsOverhead } from './siteViewpoints'
 import { useMedia, WIDE } from './useMedia'
 import './virtualSite.css'
 
@@ -88,7 +88,7 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const worldRef = useRef<World | null>(null)
-  const anglesRef = useRef<LookAngles>({ yaw: yawOf(vp.look), pitch: (vp.startPitchDeg * Math.PI) / 180 })
+  const anglesRef = useRef<LookAngles>({ yaw: yawOf(vp.look), pitch: (openPitchDeg(vp) * Math.PI) / 180 })
   const dirty = useRef(true)
   const showDesignRef = useRef(true)
   const insetRef = useRef<Inset>(NO_INSET)
@@ -263,13 +263,8 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
     return () => ro.disconnect()
   }, [])
 
-  /** Turn on the spot to face an element (eased; at once for reduced motion). Turning with the device keeps up. */
-  const turnTo = useCallback((guid: string) => {
-    const w = worldRef.current
-    const e = w?.elements.get(guid)
-    if (!w || !e) return
-    const [lo, hi] = e.bbox_m
-    const to = lookToward(w.eye, [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2])
+  /** Turn on the spot to a view (eased; at once for reduced motion). Turning with the device keeps up. */
+  const turnToward = useCallback((to: LookAngles) => {
     const from = anglesRef.current
     const ms = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : TURN_MS
     const start = performance.now()
@@ -284,6 +279,21 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
     }
     turnRef.current = requestAnimationFrame(step)
   }, [])
+  /** Turn to face an element. */
+  const turnTo = useCallback((guid: string) => {
+    const w = worldRef.current
+    const e = w?.elements.get(guid)
+    if (!w || !e) return
+    const [lo, hi] = e.bbox_m
+    turnToward(lookToward(w.eye, [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2]))
+  }, [turnToward])
+  // Where the work is overhead (P3, P4) the view opens level, on the code; the coach's button looks up at the work.
+  const overhead = workIsOverhead(vp)
+  const startLooking = () => {
+    setCoach(false)
+    canvasRef.current?.focus({ preventScroll: true, focusVisible: false })
+    if (overhead) turnToward({ yaw: yawOf(vp.look), pitch: (vp.workPitchDeg * Math.PI) / 180 })
+  }
 
   /** The finding's element: its details (and result) open, the view turns to it unless it was tapped in the view. */
   const selectFinding = useCallback((f: Finding, turn: boolean) => {
@@ -590,14 +600,14 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
       {status === 'ready' && coach && (
         <div className="vs-coach" role="note">
           <p><strong>You're on the X at {vp.id}.</strong> The BIM design is laid over the simulated site, like live AR, and a
-            few defects are planted in this view.</p>
+            few defects are planted {overhead ? 'in the roof above you' : 'in this view'}.</p>
           <ul>
             <li>Turn on the spot: {touch ? `drag, or tap Turn with device and turn your ${handheld}` : 'drag, or use the arrow keys'}.</li>
             <li>Tap an element for its details; switch the BIM overlay off to see the bare site.</li>
-            <li>Aim at the work and tap <strong>Check as-built</strong>.</li>
+            <li>{overhead ? 'Look up at the roof' : 'Aim at the work'} and tap <strong>Check as-built</strong>.</li>
             {clutter && <li>This is the cluttered test site: pallets, props, scaffolding and people that the model doesn't have.</li>}
           </ul>
-          <button type="button" className="vs-btn" onClick={() => { setCoach(false); canvasRef.current?.focus({ preventScroll: true, focusVisible: false }) }}>Start looking around</button>
+          <button type="button" className="vs-btn" onClick={startLooking}>{overhead ? 'Look up at the roof' : 'Start looking around'}</button>
         </div>
       )}
 

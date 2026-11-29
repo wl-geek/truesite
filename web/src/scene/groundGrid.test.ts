@@ -3,8 +3,8 @@ import { gridSegments, gridWanted, makeGroundGrid, planGrid, STAND_BACK_M, strip
 import { EDGE_LAYER } from './overlay'
 
 const BOX = [0, 0, 18, 12] as const
-const P1 = { position_m: [9, -2.5, 1.4] as [number, number, number], normal: [0, -1, 0] as [number, number, number], scale: 1 }
-const D1 = { position_m: [22.4, 6.2, 0] as [number, number, number], normal: [0, 0, 1] as [number, number, number], scale: 0.01 }
+const P1 = { position_m: [9, -2.5, 1.4] as [number, number, number], normal: [0, -1, 0] as [number, number, number] }
+const FLAT = { position_m: [22.4, 6.2, 0] as [number, number, number], normal: [0, 0, 1] as [number, number, number] }
 
 describe('ground grid', () => {
   it('runs under the viewer: 1 m squares around the building and well behind the standing spot', () => {
@@ -21,11 +21,8 @@ describe('ground grid', () => {
     expect(planGrid(P1, BOX).marks).toEqual({ base: [9, -2.5], stand: [9, -4] })
   })
 
-  it('a desk sheet gets 5 m squares (5 cm at 1:100) close around the model, and no standing marks', () => {
-    const plan = planGrid(D1, BOX)
-    expect(plan.stepM).toBe(5)
-    expect(plan.marks).toBeNull()
-    expect(plan.extent).toEqual([-5, -5, 25, 20])
+  it('a code lying flat has no floor point below it and no standing spot', () => {
+    expect(planGrid(FLAT, BOX).marks).toBeNull()
   })
 
   it('every line is on a whole step, with a bolder line every fifth', () => {
@@ -58,8 +55,13 @@ describe('ground grid', () => {
   })
 
   it('?grid=0 turns it off', () => {
-    expect(gridWanted('')).toBe(true)
-    expect(gridWanted('?eval=room')).toBe(true)
-    expect(gridWanted('?grid=0')).toBe(false)
+    expect(gridWanted('', 1)).toBe(true)
+    expect(gridWanted('?eval=room', 1)).toBe(true)
+    expect(gridWanted('?grid=0', 1)).toBe(false)
+  })
+
+  it('a desk sheet has none: its 1:100 model stands on the printed page', () => {
+    expect(gridWanted('', 0.01)).toBe(false)
+    expect(gridWanted('?grid=1', 0.01)).toBe(false)
   })
 })

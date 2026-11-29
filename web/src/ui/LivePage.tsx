@@ -161,11 +161,11 @@ export function LivePage({ projectId, anchorId }: LivePageProps) {
         const points = parseEvalPoints(await fetch(evalUrl).then((r) => (r.ok ? r.json() : [])).catch(() => []))
         model.ifcRoot.add(makeEvalMarkers(points))
       }
-      if (gridWanted(window.location.search)) {
+      if (gridWanted(window.location.search, anchor.scale)) {
         // The ground under the viewer's feet (scene/groundGrid.ts), around the footprint of everything in the model.
         const xs = project.elements.flatMap((e) => [e.bbox_m[0][0], e.bbox_m[1][0]])
         const ys = project.elements.flatMap((e) => [e.bbox_m[0][1], e.bbox_m[1][1]])
-        if (xs.length) model.ifcRoot.add(makeGroundGrid(planGrid(anchor, [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]), anchor.scale))
+        if (xs.length) model.ifcRoot.add(makeGroundGrid(planGrid(anchor, [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)])))
       }
       if (cancelled) disposeModel(model)
       else setLoaded({ project, anchor, model })
