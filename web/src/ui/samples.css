@@ -1,6 +1,7 @@
 /* Samples page (SamplesPage.tsx): photo cards and the results. */
 .samples-page { max-width: 1080px; }
-.samples-page h1 { margin: 4px 0 8px; font-size: clamp(24px, 4vw, 32px); line-height: 1.15; }
+/* .page.samples-page: styles.css loads after this file, so its .page h1 would win at equal weight. */
+.page.samples-page h1 { margin: 4px 0 8px; font-size: clamp(24px, 4vw, 32px); line-height: 1.15; }
 .samples-lede { max-width: 42em; margin: 0 0 6px; font-size: 16px; }
 .sample-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; margin: 16px 0; padding: 0; list-style: none; }
 .sample-card {
@@ -8,7 +9,9 @@
   color: var(--ink); font: inherit; text-align: left; cursor: pointer; overflow: hidden;
   transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
 }
-.sample-card:hover:not(:disabled) { border-color: var(--sky); box-shadow: 0 10px 28px rgba(11, 31, 51, 0.12); transform: translateY(-2px); }
+@media (hover: hover) { .sample-card:hover:not(:disabled) { border-color: var(--sky); box-shadow: 0 10px 28px rgba(11, 31, 51, 0.12); transform: translateY(-2px); } }
+/* The view whose results show below: the orange ring every selected item has. */
+.sample-card[aria-current='true'] { border-color: var(--orange); box-shadow: 0 0 0 2px rgba(255, 106, 19, 0.25); }
 .sample-card:disabled { cursor: default; }
 .sample-card:disabled:not([aria-busy='true']) { opacity: 0.55; }
 .sample-thumb { position: relative; display: block; aspect-ratio: 16 / 9; background: #dfe6ee; }
@@ -27,4 +30,5 @@
 /* Draft issue under its finding, so the finding text keeps the full width (as in the viewer and the virtual demo). */
 .sample-results .finding { flex-wrap: wrap; justify-content: flex-end; }
 .sample-results .finding-main { flex-basis: 100%; align-items: flex-start; }
-@media (prefers-reduced-motion: reduce) { .sample-card { transition: none; } .sample-card:hover:not(:disabled) { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sample-card { transition: none; } }
+@media (hover: hover) and (prefers-reduced-motion: reduce) { .sample-card:hover:not(:disabled) { transform: none; } }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ApiError, fetchRunImage, getProject, getRun, listRuns, reviewFinding } from '../api/client'
 import type { Box, Element, Finding, MarkViews, PoseQuality, ReviewDecision, RunDetail, RunSummary, UnexpectedItem } from '../api/types'
 import { countViews, viewsNote, viewsSummary } from '../check/multiView'
@@ -82,8 +82,10 @@ function CheckList() {
       <header className="checks-head">
         <p className="eyebrow">As-built checks</p>
         <h1>Checks</h1>
-        <p className="checks-lede">Every check from this browser, newest first. Confirm what Gemini flagged, or dismiss it as a false alarm.
-          Checked from two spots? Each finding shows what the other viewpoint saw.</p>
+        {!(runs !== null && runs.length === 0) && (
+          <p className="checks-lede">Every check from this browser, newest first. Confirm what Gemini flagged, or dismiss it as a false alarm.
+            Checked from two spots? Each finding shows what the other viewpoint saw.</p>
+        )}
       </header>
       {runs === null && !error && <p className="checks-status" role="status">Loading your checks…</p>}
       {error && (
@@ -96,6 +98,11 @@ function CheckList() {
         <div className="checks-empty">
           <h2>No checks yet.</h2>
           <p>Each Check as-built you run in the virtual demo or in live AR lands here, ready to review.</p>
+          <ol className="checks-steps">
+            <li>Stand at a QR spot, aim at the work and tap Check as-built.</li>
+            <li>Open the check here: every finding is marked on the photo.</li>
+            <li>Confirm what is real, and dismiss the false alarms.</li>
+          </ol>
           <Link to={EMPTY_PATH} className="btn btn-accent">Run a check in the virtual demo</Link>
         </div>
       )}
@@ -130,11 +137,6 @@ function CheckList() {
 export function Tiles({ sum }: { sum: Totals }) {
   return (
     <dl className="checks-tiles">
-      <div className="tile">
-        <dt>Checks run</dt>
-        <dd className="tile-num">{sum.checks}</dd>
-        <dd className="tile-note">from this browser</dd>
-      </div>
       <div className={`tile${sum.toReview ? ' tile-todo' : ''}`}>
         <dt>Findings to review</dt>
         <dd className="tile-num">{sum.toReview}</dd>
@@ -149,6 +151,11 @@ export function Tiles({ sum }: { sum: Totals }) {
         <dt>Reviewed</dt>
         <dd className="tile-num">{sum.reviewed}</dd>
         <dd className="tile-note">{sum.confirmed} confirmed · {sum.dismissed} dismissed</dd>
+      </div>
+      <div className="tile">
+        <dt>Checks run</dt>
+        <dd className="tile-num">{sum.checks}</dd>
+        <dd className="tile-note">from this browser</dd>
       </div>
     </dl>
   )
@@ -188,6 +195,11 @@ function SourceLine({ run }: { run: RunSummary }) {
   return <>{sourceLabel(run.source)}{run.model_version === OFFLINE_MODEL && <> · <span className="checks-nowrap">offline stand-in</span></>}</>
 }
 
+/** The "this opens" arrow on a row or a card. */
+function Chevron() {
+  return <svg className="checks-chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+}
+
 function openRun(runId: string): void {
   navigate(checksPathFor(runId))
 }
@@ -205,6 +217,7 @@ export function RunTable({ runs }: { runs: readonly RunSummary[] }) {
             <th scope="col">Lowest confidence</th>
             <th scope="col">Review</th>
             <th scope="col" className="num">Cost · time</th>
+            <td className="checks-go" />
           </tr>
         </thead>
         <tbody>
@@ -225,6 +238,7 @@ export function RunTable({ runs }: { runs: readonly RunSummary[] }) {
                   : <ConfidenceBadge value={run.lowest_confidence} label={false} hint={false} />}</td>
                 <td><ReviewPill run={run} /></td>
                 <td className="num checks-muted">{costAndTime(run)}</td>
+                <td className="checks-go" aria-hidden="true"><Chevron /></td>
               </tr>
             )
           })}
@@ -254,6 +268,7 @@ export function RunCards({ runs }: { runs: readonly RunSummary[] }) {
               )}
               <span className="checks-muted">{costAndTime(run)}</span>
             </span>
+            <span className="checks-card-go">{needsReview(run) ? 'Review the findings' : 'Open the check'} <Chevron /></span>
           </Link>
         </li>
       ))}
@@ -442,7 +457,8 @@ function CheckDetail({ runId }: { runId: string }) {
                 </div>
               </div>
             </div>
-            <div className="checks-figs">
+            <div className={`checks-figs${aspect !== null && aspect < 1 ? ' checks-figs-upright' : ''}`}
+              style={aspect ? { '--photo-aspect': aspect.toFixed(3) } as CSSProperties : undefined}>
               <figure>
                 <figcaption>Site photo · tap a box for its finding</figcaption>
                 {images.photo
@@ -462,7 +478,8 @@ function CheckDetail({ runId }: { runId: string }) {
 
           <section className={`checks-findings-sec${quality ? ' checks-greyed' : ''}`} aria-labelledby="findings-h">
             <div className="checks-section-head">
-              <h2 id="findings-h">Findings to review <span className="checks-count">{flagged.length}</span></h2>
+              <h2 id="findings-h">Flagged findings <span className="checks-count">{flagged.length}</span></h2>
+              {flagged.length > 0 && <ReviewProgress reviewed={reviewed} total={flagged.length} />}
             </div>
             <p className="checks-tip">Highest severity first, guardrails first within it, then the least sure. Tap a finding to see it on the photo.</p>
             {viewsCount && <p className="checks-views-sum"><span className="finding-src">Other viewpoints:</span> {viewsSummary(viewsCount)}</p>}
@@ -525,6 +542,17 @@ function CheckDetail({ runId }: { runId: string }) {
   )
 }
 
+/** "2 of 4 reviewed", with a bar: how far through this check's flagged findings the reviewer is. */
+export function ReviewProgress({ reviewed, total }: { reviewed: number; total: number }) {
+  const done = reviewed >= total
+  return (
+    <p className={`checks-progress${done ? ' checks-progress-done' : ''}`}>
+      <span className="checks-progress-bar" aria-hidden="true"><i style={{ width: `${Math.round((reviewed / total) * 100)}%` }} /></span>
+      {done ? <><span aria-hidden="true">✓ </span>All {total} reviewed</> : `${reviewed} of ${total} reviewed`}
+    </p>
+  )
+}
+
 function ImageSlot({ state, what }: { state: string | null | undefined; what: string }) {
   return <p className="checks-img-slot" role={state === null ? 'alert' : 'status'}>{state === null ? `Couldn't load ${what}.` : `Loading ${what}…`}</p>
 }
@@ -539,6 +567,10 @@ function EvidenceCrop({ url, box, aspect, dashed = false }: { url: string; box: 
     </span>
   )
 }
+
+/** Where a flagged finding stands, on its card: the same pills as the list. */
+const TO_REVIEW = { kind: 'todo', text: 'To review' } as const
+const DECIDED = { confirmed: { kind: 'done', text: 'Confirmed' }, dismissed: { kind: 'none', text: 'Dismissed' } } as const
 
 type FindingCardProps = {
   f: Finding; runId: string; element: Element | null; photoUrl: string | null; aspect: number | null; selected: boolean
@@ -556,6 +588,11 @@ export function FindingCard({ f, element, photoUrl, aspect, selected, onSelect, 
   const why = whyItMatters(f)
   const kind = element ? typeLabel(element) : f.ifc_class.replace(/^Ifc/, '')
   const classes = ['fcard', `fcard-${f.severity ?? f.status}`, selected ? 'fcard-selected' : '', review ? `fcard-${review.decision}` : ''].filter(Boolean)
+  const state = !flagged ? null : review ? DECIDED[review.decision] : TO_REVIEW
+  // The decision being saved: its button says so at full strength, instead of both going grey after a tap.
+  const [asked, setAsked] = useState<ReviewDecision | null>(null)
+  const saving = busy ? asked : null
+  const decide = (d: ReviewDecision) => { setAsked(d); onDecide(d) }
   return (
     <li className={classes.join(' ')} id={`finding-${f.mark}`}>
       <button type="button" className="fcard-main" onClick={onSelect} aria-pressed={selected}>
@@ -567,6 +604,7 @@ export function FindingCard({ f, element, photoUrl, aspect, selected, onSelect, 
             <span className="mark-dot">{f.mark}</span>
             <strong>{f.name || kind}</strong>
             <span className="fcard-kind">{kind}</span>
+            {state && <span className={`review-pill review-${state.kind} fcard-state`}>{state.text}</span>}
           </span>
           <span className="fcard-status">{statusText(f)}</span>
           <span className="fcard-badges">
@@ -590,14 +628,18 @@ export function FindingCard({ f, element, photoUrl, aspect, selected, onSelect, 
               <p className={`fcard-decision fcard-decision-${review.decision}`} role="status">
                 {review.decision === 'confirmed' && <span aria-hidden="true">✓</span>}{decisionLine(review)}
               </p>
-              <button type="button" className="btn" onClick={() => onDecide(null)} disabled={busy}>
+              <button type="button" className="btn" onClick={() => onDecide(null)} disabled={busy} aria-busy={busy}>
                 {busy ? 'Saving…' : 'Undo decision'}
               </button>
             </>
           ) : (
             <>
-              <button type="button" className="btn btn-primary" onClick={() => onDecide('confirmed')} disabled={busy}>Confirm finding</button>
-              <button type="button" className="btn" onClick={() => onDecide('dismissed')} disabled={busy}>Dismiss as false alarm</button>
+              <button type="button" className="btn btn-primary" onClick={() => decide('confirmed')} disabled={busy} aria-busy={saving === 'confirmed'}>
+                {saving === 'confirmed' ? 'Saving…' : 'Confirm finding'}
+              </button>
+              <button type="button" className="btn" onClick={() => decide('dismissed')} disabled={busy} aria-busy={saving === 'dismissed'}>
+                {saving === 'dismissed' ? 'Saving…' : 'Dismiss as false alarm'}
+              </button>
             </>
           )}
           {onDraft && review?.decision !== 'dismissed' && (

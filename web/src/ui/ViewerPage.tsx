@@ -223,7 +223,7 @@ export function ViewerPage({ projectId = DEFAULT_PROJECT_ID }: { projectId?: str
             </button>
             <button type="button" className="vt-btn" aria-pressed={view === 'top'} onClick={() => changeView(view === 'top' ? 'iso' : 'top')}
               title={view === 'top' ? 'Back to the 3D view' : 'Look straight down on the plan'}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 12h16M12 4v16" /></svg>{view === 'top' ? 'Show 3D' : 'Show plan'}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 12h16M12 4v16" /></svg>Show plan
             </button>
             <button type="button" className="vt-btn" aria-pressed={xray} onClick={() => setXray((x) => !x)} title="See through the model">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5" /></svg>X-ray

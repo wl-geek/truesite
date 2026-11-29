@@ -194,6 +194,7 @@ export function SamplesPage() {
         {ready.map((s) => (
           <li key={s.sample_id}>
             <button type="button" className="sample-card" disabled={running !== null} aria-busy={running === s.sample_id}
+              aria-current={outcome?.label === s.label ? 'true' : undefined}
               onClick={() => check(s)}>
               <span className="sample-thumb">
                 <img src={`/samples/${s.sample_id}/photo.jpg`} alt="" width="1280" height="720" loading="lazy" decoding="async" />

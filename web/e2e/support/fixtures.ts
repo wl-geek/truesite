@@ -157,7 +157,7 @@ const PLANTED: Record<string, { status: 'missing' | 'misplaced'; direction?: str
   'Edge protection east': { status: 'missing', severity: 'high' },
   'Purlin P6 C-D': { status: 'missing', severity: 'low' },
   'Purlin P2 C-D': { status: 'missing', severity: 'low' },
-  'Brace roof north C-D (1)': { status: 'missing', severity: 'medium' },
+  'Brace roof north C-D (1)': { status: 'missing', severity: 'low' },
 }
 
 type WireFinding = {

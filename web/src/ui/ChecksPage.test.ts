@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Finding, RunDetail, RunSummary } from '../api/types'
-import { AuditTrail, ChecksPage, FindingCard, RunCards, RunTable, Tiles } from './ChecksPage'
+import { AuditTrail, ChecksPage, FindingCard, ReviewProgress, RunCards, RunTable, Tiles } from './ChecksPage'
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim()
 
@@ -44,7 +44,7 @@ describe('ChecksPage', () => {
   it('offers Confirm, Dismiss and Draft issue on a flagged finding, with its band, why it matters and the crop', () => {
     const html = card()
     const t = text(html)
-    expect(t).toContain('3 RC column C2 IfcColumn'.replace('IfcColumn', 'Column'))
+    expect(t).toContain('3 RC column C2 Column To review') // its state, on the card
     expect(t).toContain('Missing High severity Confidence Low · 0.55 — take a closer look')
     expect(t).toContain('Gemini: Nothing visible where the design shows it.')
     expect(t).toContain('Why it matters: The floor above is not carried as designed')
@@ -57,10 +57,12 @@ describe('ChecksPage', () => {
     const at = new Date(2026, 10, 25, 14, 35).toISOString()
     const confirmed = text(card({ review: { decision: 'confirmed', at } }))
     expect(confirmed).toContain('✓ Confirmed by you · 14:35 Undo decision Draft issue')
+    expect(confirmed).toContain('RC column C2 Column Confirmed Missing')
     const dismissed = card({ review: { decision: 'dismissed', at } })
     expect(text(dismissed)).toContain('Dismissed as a false alarm · 14:35 Undo decision')
     expect(dismissed).not.toContain('Draft issue')
     expect(dismissed).toContain('fcard-dismissed')
+    expect(text(dismissed)).toContain('RC column C2 Column Dismissed Missing')
     expect(text(card({ busy: true, review: { decision: 'confirmed', at } }))).toContain('Saving…')
     expect(text(card({ error: "Couldn't save your decision. Try again." }))).toContain("Couldn't save your decision. Try again.")
   })
@@ -70,6 +72,7 @@ describe('ChecksPage', () => {
     expect(unsure).toContain("Can't judge from this photo")
     expect(unsure).not.toContain('Confidence')
     expect(unsure).not.toContain('Confirm finding')
+    expect(unsure).not.toContain('To review') // nothing to decide, so no state
     expect(text(card({ onDraft: undefined }))).not.toContain('Draft issue')
   })
 
@@ -96,12 +99,23 @@ describe('ChecksPage', () => {
   it('lists checks as cards on phones', () => {
     const t = text(renderToStaticMarkup(createElement(RunCards, { runs: [summary({ lowest_confidence: null, by_severity: { high: 0, medium: 0, low: 0 }, by_status: { present_ok: 12, missing: 0, misplaced: 0, different_from_design: 0, cannot_judge: 0 }, unexpected: 0, needs_review: 0 })] })))
     expect(t).toContain('P1 · South approach Nothing flagged Virtual demo')
+    expect(t).toContain('Open the check')
+    expect(text(renderToStaticMarkup(createElement(RunCards, { runs: [summary()] })))).toContain('Review the findings')
     expect(t).toContain('All match the design')
+  })
+
+  it('says how far the review is', () => {
+    const progress = (reviewed: number, total: number) => renderToStaticMarkup(createElement(ReviewProgress, { reviewed, total }))
+    expect(text(progress(1, 4))).toBe('1 of 4 reviewed')
+    expect(progress(1, 4)).toContain('width:25%')
+    expect(text(progress(4, 4))).toBe('✓ All 4 reviewed')
+    expect(progress(4, 4)).toContain('checks-progress-done')
   })
 
   it('sums the tiles', () => {
     const t = text(renderToStaticMarkup(createElement(Tiles, { sum: { checks: 4, toReview: 5, highOpen: 2, reviewed: 3, confirmed: 2, dismissed: 1, checksToReview: 2 } })))
-    expect(t).toBe('Checks run 4 from this browser Findings to review 5 in 2 checks High severity 2 structure and guardrails, false alarms left out Reviewed 3 2 confirmed · 1 dismissed')
+    // What waits for a decision comes first.
+    expect(t).toBe('Findings to review 5 in 2 checks High severity 2 structure and guardrails, false alarms left out Reviewed 3 2 confirmed · 1 dismissed Checks run 4 from this browser')
   })
 })
 
