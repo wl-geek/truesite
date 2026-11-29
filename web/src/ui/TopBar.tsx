@@ -1,23 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { navigate, type Route } from '../router'
+import { currentSection, isAtBottom, NAV_ITEMS, type NavId } from './navSections'
 import './topbar.css'
 
-/** The start page is one page: these nav links are its sections. The 3D model viewer has its own page and nav link (MODEL_LINK). */
-export const SECTIONS = [
-  { id: 'how', label: 'How it works', icon: 'M4 6h16M4 12h10M4 18h6' },
-  { id: 'live', label: 'Live AR', icon: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M9 9h6v6H9z' },
-  { id: 'virtual', label: 'Virtual demo', icon: 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6' },
-  { id: 'about', label: 'About', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.01' },
-] as const
-/** `demo`: the demo video on the start page, linked from the hero but not listed in the nav. */
-type SectionId = (typeof SECTIONS)[number]['id'] | 'top' | 'demo'
-/** The 3D model viewer, part of the product: a page of its own, listed in the nav after Live AR. */
-export const MODEL_LINK = { path: '/model', label: '3D model', icon: 'M12 3 20 7.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5' }
-/** Every check run from this browser, to review in one place: a page of its own, listed after the virtual demo. */
-export const CHECKS_LINK = {
-  path: '/checks', label: 'Checks',
-  icon: 'M9 3h6v4H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 14l2 2 4-4',
-}
+/** `top`: the hero. `demo`: the demo video on the start page, linked from the hero but not listed in the nav. */
+type SectionId = NavId | 'top' | 'demo'
 
 /**
  * Scroll to a section of the start page, from any page (the tools navigate back to it first). The address shows
@@ -40,24 +27,22 @@ export function goToSection(id: SectionId): void {
 }
 
 /**
- * Which start-page section the reader is in (for the nav's current marker): the last one whose top has passed a
- * line a quarter of the way down the screen, or the last section once the page is scrolled to the bottom.
+ * Which start-page section the reader is in, for the nav's current marker (the rule is `currentSection`): measured
+ * against a line a quarter of the way down the screen, under the bar. Every section gets a turn, on any window size.
  */
-function useCurrentSection(enabled: boolean): SectionId | null {
-  const [current, setCurrent] = useState<SectionId | null>(null)
+function useCurrentSection(enabled: boolean): NavId | null {
+  const [current, setCurrent] = useState<NavId | null>(null)
   useEffect(() => {
     if (!enabled) return setCurrent(null)
     let raf = 0
     const measure = () => {
       raf = 0
       const line = (document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0) + window.innerHeight * 0.25
-      let cur: SectionId | null = null
-      for (const sec of SECTIONS) {
-        const el = document.getElementById(sec.id)
-        if (el && el.getBoundingClientRect().top <= line) cur = sec.id
-      }
-      const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4
-      setCurrent(atBottom && window.scrollY > 0 ? SECTIONS[SECTIONS.length - 1].id : cur)
+      const tops = NAV_ITEMS.map((n) => ({ id: n.id, top: document.getElementById(n.id)?.getBoundingClientRect().top ?? null }))
+      const page = { scrollY: window.scrollY, viewportHeight: window.innerHeight, pageHeight: document.documentElement.scrollHeight }
+      const maxScroll = page.pageHeight - page.viewportHeight
+      // How far the page can still scroll, so a tall window skips no section (a page that cannot scroll marks none early).
+      setCurrent(currentSection(tops, line, isAtBottom(page), maxScroll > 0 ? maxScroll - page.scrollY : Infinity))
     }
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(measure) }
     measure()
@@ -95,8 +80,10 @@ function useScrollProgress(bar: React.RefObject<HTMLElement | null>): void {
 }
 
 /**
- * The app's top bar: brand, the start page's sections, the 3D model and the Checks page, and one call to action. On
- * phones the links fold into a menu.
+ * The app's top bar: brand, the nav and one call to action. Every nav item is a section of the start page, and on the
+ * start page the marker (`aria-current="location"`) follows the reader through all of them. The 3D model and Checks
+ * also have pages of their own: their links open the page, and are marked `aria-current="page"` there. On phones the
+ * links fold into a menu.
  */
 export function TopBar({ route }: { route: Route }) {
   const [open, setOpen] = useState(false)
@@ -123,40 +110,36 @@ export function TopBar({ route }: { route: Route }) {
     setOpen(false)
     goToSection(id)
   }
-  const openModel = (e: React.MouseEvent) => {
+  const openPage = (path: string, alreadyThere: boolean) => (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return // let new-tab clicks through
     e.preventDefault()
     setOpen(false)
-    if (route.name !== 'viewer') { navigate(MODEL_LINK.path); window.scrollTo(0, 0) }
+    if (!alreadyThere) { navigate(path); window.scrollTo(0, 0) }
   }
-  const openChecks = (e: React.MouseEvent) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return // let new-tab clicks through
-    e.preventDefault()
-    setOpen(false)
-    // From one check, the link goes back to the list.
-    if (route.name !== 'checks' || route.runId) { navigate(CHECKS_LINK.path); window.scrollTo(0, 0) }
+  /** On its own page a link is the current page; the 3D model stays put, and one check goes back to the list. */
+  const pageState: Record<'model' | 'checks', { current: boolean; stay: boolean }> = {
+    model: { current: route.name === 'viewer', stay: route.name === 'viewer' },
+    checks: { current: route.name === 'checks', stay: route.name === 'checks' && !route.runId },
   }
   const icon = (d: string) => (
     <svg className="tb-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
   )
-  const links = SECTIONS.flatMap((s) => {
-    const link = (
-      <a key={s.id} href={`/#${s.id}`} className="tb-link" aria-current={current === s.id ? 'location' : undefined} onClick={go(s.id)}>
-        {icon(s.icon)}<span>{s.label}</span>
+  const links = NAV_ITEMS.map((n) => {
+    const here = current === n.id ? 'location' as const : undefined
+    if (!('path' in n)) {
+      return (
+        <a key={n.id} href={`/#${n.id}`} className="tb-link" aria-current={here} onClick={go(n.id)}>
+          {icon(n.icon)}<span>{n.label}</span>
+        </a>
+      )
+    }
+    const page = pageState[n.id]
+    return (
+      <a key={n.id} href={n.path} className="tb-link" aria-current={page.current ? 'page' : here} onClick={openPage(n.path, page.stay)}>
+        {icon(n.icon)}<span>{n.label}</span>
       </a>
     )
-    if (s.id === 'live') return [link, (
-      <a key="model" href={MODEL_LINK.path} className="tb-link" aria-current={route.name === 'viewer' ? 'page' : undefined} onClick={openModel}>
-        {icon(MODEL_LINK.icon)}<span>{MODEL_LINK.label}</span>
-      </a>
-    )]
-    if (s.id === 'virtual') return [link, (
-      <a key="checks" href={CHECKS_LINK.path} className="tb-link" aria-current={route.name === 'checks' ? 'page' : undefined} onClick={openChecks}>
-        {icon(CHECKS_LINK.icon)}<span>{CHECKS_LINK.label}</span>
-      </a>
-    )]
-    return [link]
   })
 
   return (
