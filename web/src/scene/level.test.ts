@@ -1,7 +1,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { deviceRotation } from './motion'
-import { levelModelMatrix, upInGlCamera } from './level'
+import { levelModelMatrix, OTHER_COPY_DEG, tiltFromUpDeg, upInGlCamera, UprightLock, UPRIGHT_LOCK_READS } from './level'
 
 const PIVOT: [number, number, number] = [9, -2.5, 1.4]
 
@@ -108,5 +108,46 @@ describe('levelModelMatrix against an independent reference', () => {
 
   it('gives up (keeps the QR-only matrix) without a usable gravity vector', () => {
     expect(levelModelMatrix(placed(2, 0, 1).toArray(), PIVOT, [0, 0, 0])).toBeNull()
+  })
+})
+
+describe('UprightLock: another print of the same code', () => {
+  const UP: [number, number, number] = [0, 1, 0]
+  const tilt = (deg: number) => tiltFromUpDeg(tilted(deg).elements, UP)
+  const locked = () => {
+    const lock = new UprightLock()
+    for (let i = 0; i < UPRIGHT_LOCK_READS; i++) lock.accept(tilt(1.5), false)
+    return lock
+  }
+
+  it('ignores a copy lying flat once the model is locked on the upright code', () => {
+    expect(tilt(90)).toBeCloseTo(90, 5)
+    expect(locked().rejects(tilt(90))).toBe(true)
+    expect(locked().rejects(tilt(OTHER_COPY_DEG + 1))).toBe(true)
+  })
+
+  it('keeps the readings of the locked code, noisy ones included', () => {
+    const lock = locked()
+    for (const deg of [0, 2, 8, 15, OTHER_COPY_DEG - 1]) expect(lock.rejects(tilt(deg))).toBe(false)
+  })
+
+  it('judges nothing before the lock: a sheet that really lies flat still shows', () => {
+    const lock = new UprightLock()
+    for (let i = 0; i < UPRIGHT_LOCK_READS - 1; i++) lock.accept(tilt(1), false)
+    expect(lock.rejects(tilt(90))).toBe(false)
+  })
+
+  it('does not lock on provisional or tilted readings', () => {
+    const lock = new UprightLock()
+    for (let i = 0; i < 20; i++) lock.accept(tilt(1), true)
+    for (let i = 0; i < 20; i++) lock.accept(tilt(40), false)
+    expect(lock.rejects(tilt(90))).toBe(false)
+  })
+
+  it('starts over after a reset, and judges nothing without the sensors', () => {
+    const lock = locked()
+    expect(lock.rejects(null)).toBe(false)
+    lock.reset()
+    expect(lock.rejects(tilt(90))).toBe(false)
   })
 })

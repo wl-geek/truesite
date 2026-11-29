@@ -13,7 +13,7 @@ import { Box3, Matrix4, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 
 import type { Anchor as ApiAnchor } from '../api/types'
 import { grabRegion } from '../camera/camera'
 import { loadIntrinsics } from '../camera/intrinsics'
-import { modelMatrixIfc, PoseSmoother, PoseTracker, projectionMatrixGL, type Intrinsics, type Mat3, type OneEuroParams, type Point2, type Pose, type Quality } from '../pose'
+import { estimatePose, modelMatrixIfc, PoseSmoother, PoseTracker, projectionMatrixGL, type Intrinsics, type Mat3, type OneEuroParams, type Point2, type Pose, type Quality } from '../pose'
 import { parseAnchorLink } from '../qr/link'
 import type { QrResponse } from '../qr/protocol'
 import type { QrWorkerClient } from '../qr/qrClient'
@@ -24,7 +24,7 @@ import type { LoadedModel } from './loadModel'
 import { DESK_POSITION_PARAMS, PoseFusion } from './fusion'
 import { applyConstructionLook, type ConstructionLook } from './look'
 import { type Paint } from './palette'
-import { levelModelMatrix, tiltFromUpDeg, upInGlCamera } from './level'
+import { levelModelMatrix, tiltFromUpDeg, upInGlCamera, UprightLock } from './level'
 import { deviceRotation, deviceStill, lookAroundPose, LOOK_AROUND_MAX_S, nextLock, screenAngleDeg, type MotionLock, type MotionSample } from './motion'
 import { CornerStabilizer } from './cornerFilter'
 import { followRegion, fullFrame, regionToVideo, type Region } from './roi'
@@ -201,6 +201,9 @@ export function createOverlay(o: OverlayOptions): Overlay {
   const pivot = anchor.position_m
   let levelDeg: number | null = null // the last levelling correction asked for (diagnostics)
   let detections = 0
+  // Another print of the same code, lying another way than the one the model is locked on, is ignored (level.ts).
+  const upright = new UprightLock()
+  let otherCopies = 0
   const levelledBy = (m: number[], D: Mat3 | null): number[] => {
     if (!o.motion || !D) return m
     const up = upInGlCamera(D)
@@ -261,6 +264,7 @@ export function createOverlay(o: OverlayOptions): Overlay {
     kSize = size // the frame size changed (rotation): reload K for this size and restart tracking
     K = loadIntrinsics(vw, vh)
     tracker = newTracker()
+    upright.reset()
     fusion?.reset()
     projKey = ''
     follow = null
@@ -294,6 +298,17 @@ export function createOverlay(o: OverlayOptions): Overlay {
       else if (link) corners = regionToVideo(res.detection.corners, region)
     }
     if (read.scan && corners) return // the whole-frame look found our code: the crop's finer corners keep the pose
+    let tiltDeg: number | null = null
+    if (corners && o.motion) {
+      if (tSec - lastSeen > LOOK_AROUND_MAX_S) upright.reset() // the hold ran out: whatever is read next starts over
+      const D = fusion?.orientationAt(frameMs) ?? deviceR
+      const alone = D && estimatePose(corners, s, K, null)
+      if (D && alone) tiltDeg = tiltFromUpDeg(modelMatrixIfc(pAnchor, alone), upInGlCamera(D))
+      if (upright.rejects(tiltDeg)) {
+        otherCopies++
+        corners = null // as if no code was read: the sensors hold the model where the locked code put it
+      }
+    }
     if (corners) follow = corners
     if (!read.scan) followMissed = corners === null && (region.sw < vw || region.sh < vh) // a crop that missed: next time, the whole frame
     if (corners) cornerListeners.forEach((cb) => cb(corners!, vw, vh))
@@ -302,6 +317,7 @@ export function createOverlay(o: OverlayOptions): Overlay {
     if (tracked) {
       detections++
       lastSeen = tSec
+      upright.accept(tiltDeg, tracked.provisional)
       last = { pose: { R: tracked.raw.R, t: tracked.raw.t }, K, quality: tracked.quality, corners: corners!, videoW: vw, videoH: vh, tSec }
       if (feedsFusion(recent)) fusion?.addDetection(tracked.raw, tracked.quality, tracked.provisional, tracked.raw.distanceM, frameMs)
       if (!fused(tSec * 1000)) { // posed every frame in tick() when fused
@@ -438,6 +454,7 @@ export function createOverlay(o: OverlayOptions): Overlay {
     setIntrinsics(next) {
       K = next
       tracker = newTracker()
+      upright.reset()
       fusion?.reset()
       steady.reset()
       projKey = ''
@@ -445,6 +462,7 @@ export function createOverlay(o: OverlayOptions): Overlay {
     setQrSizeCorrection(factor) {
       s = effectiveQrSize(anchor, factor)
       tracker = newTracker()
+      upright.reset()
       fusion?.reset()
       steady.reset()
     },
@@ -459,7 +477,7 @@ export function createOverlay(o: OverlayOptions): Overlay {
         `by ${posedBy}`, `mode ${state.mode}`, `q ${state.quality ?? '-'}${state.provisional ? ' prov' : ''}`,
         `seen ${Number.isFinite(gap) ? gap : '-'} ms ago`, `reads ${detections}`, `read ${state.detectMs === null ? '-' : Math.round(state.detectMs)} ms`,
         f ? `w ${f.weight.toFixed(2)} out ${f.outliers} pend ${f.pending} resets ${f.resets}` : 'no sensors',
-        `level ${levelDeg === null ? '-' : levelDeg.toFixed(1)} deg`, `still ${steady.stillFor(performance.now() / 1000).toFixed(1)} s`,
+        `level ${levelDeg === null ? '-' : levelDeg.toFixed(1)} deg`, `copies ${otherCopies}`, `still ${steady.stillFor(performance.now() / 1000).toFixed(1)} s`,
         `${video.videoWidth}x${video.videoHeight} f ${Math.round(K.f)}`,
       ].join(' | ')
     },

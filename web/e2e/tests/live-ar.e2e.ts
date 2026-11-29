@@ -303,6 +303,47 @@ test('P1 gravity levelling: a board leaning back 4 degrees, without and with mot
   expect(errors, errors.join('\n')).toEqual([])
 })
 
+test('Another print of the same code lying another way: ignored once the model is locked on the upright one', async () => {
+  browser = await launch('p1-steady')
+  const page = await (await ipad(browser, { calibrated: true })).newPage()
+  const errors = watchConsole(page)
+  await openLive(page, 'P1', '?diag=1')
+  await startCamera(page)
+  const v = manifest.videos['p1-steady']
+  const angle = await screenAngle(page)
+  const diag = async (): Promise<{ copies: number; resets: number }> => {
+    const text = (await page.locator('.live-diag').textContent()) ?? ''
+    return { copies: Number(/copies (\d+)/.exec(text)?.[1] ?? NaN), resets: Number(/resets (\d+)/.exec(text)?.[1] ?? NaN) }
+  }
+
+  // 1. Locked on the upright code, with sensors that agree with it.
+  await H.motion.constant(page, H.orientationFor(v.cams[0].R, angle))
+  await waitBadge(page, /^Alignment: Good · /)
+  await page.waitForTimeout(1200)
+  expect(await diag()).toEqual({ copies: 0, resets: 0 })
+
+  // 2. The sensors now say the tablet is turned 60 degrees while the picture shows the same code: to the app that is
+  //    a code lying 60 degrees off the locked one, as a spare print on the floor does. It is not read as the code:
+  //    the sensors hold the model, and the lock is not re-anchored.
+  await H.motion.constant(page, H.orientationFor(H.rolled(v.cams[0].R, 60), angle))
+  await page.waitForTimeout(2000)
+  const held = await diag()
+  console.log('other copy', JSON.stringify(held))
+  expect(held.copies).toBeGreaterThan(5)
+  expect(held.resets).toBe(0)
+  expect((await H.liveState(page)).badge).toBe(SITE_COPY.lookAroundBadge)
+
+  // 3. Back on the upright code: aligned again at once, still without a re-anchor.
+  await H.motion.constant(page, H.orientationFor(v.cams[0].R, angle))
+  await waitBadge(page, /^Alignment: Good · /)
+  await page.waitForTimeout(800)
+  const fit = await overlayFit(page, 'p1-steady', 0, truth(anchor('P1')), 'p1-other-copy-back')
+  expectAligned(fit, 'back on the upright code')
+  expect((await diag()).resets).toBe(0)
+  await H.motion.stop(page)
+  expect(errors, errors.join('\n')).toEqual([])
+})
+
 /**
  * Lock on the code, then turn on the spot with motion events that match each frame: after the turn the model must
  * be held where the building is (look-around). Returns the page for further checks.
