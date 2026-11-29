@@ -231,8 +231,8 @@ export function HomePage() {
         <div className="home-wrap">
           <div className="home-section-head">
             <div>
-              <p className="home-kicker">For judges · no printing, no site visit</p>
-              <h2 id="virtual-title">Try the idea in a virtual demo</h2>
+              <p className="home-kicker"><span className="home-theme-tag">For judges</span> No printing, no site visit</p>
+              <h2 id="virtual-title" className="title-lead">Try the idea in a <span className="title-mark">virtual demo</span></h2>
               <p className="home-sub">
                 TrueSite is built for live AR on a real site. To try the idea without printing sheets or visiting a site,
                 step into this virtual demo on your own device: stand where a QR sheet would be, look around the building,

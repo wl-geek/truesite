@@ -196,6 +196,16 @@
 @media (min-width: 960px) and (hover: hover) { .vp-card-sim:hover .vp-go { background: #ff7f33; } }
 
 /* Virtual demo section: why it's simulated, and the three steps. */
+/* The virtual demo's title: the lead-in steps back, and "virtual demo" is the largest, heaviest words in the section,
+   on an orange marker stroke. */
+.home .title-lead { color: #3a5068; font-weight: 600; }
+.title-mark {
+  display: inline-block; margin-left: 0.04em; padding: 0 0.14em; color: var(--ink); font-size: 1.42em; font-weight: 800; line-height: 1.05;
+  letter-spacing: -0.025em; white-space: nowrap;
+  background: linear-gradient(transparent 56%, rgba(255, 106, 19, 0.42) 56%, rgba(255, 106, 19, 0.42) 92%, transparent 92%);
+}
+.home-kicker .home-theme-tag { display: inline-block; margin-right: 8px; letter-spacing: 0.06em; }
+@media (max-width: 560px) { .title-mark { display: block; width: fit-content; margin: 2px 0 0 -0.14em; } } /* its own line on a phone */
 .sim-why { margin: 18px 0; padding: 16px 18px; border-left: 4px solid var(--orange); border-radius: 0 12px 12px 0; background: var(--white); }
 .sim-why h3 { margin: 0 0 6px; font-size: 18px; }
 .sim-why p { margin: 0 0 8px; max-width: 46em; }
