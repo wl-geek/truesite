@@ -12,7 +12,7 @@
   gap: 8px; pointer-events: none;
 }
 .vs-top > * { pointer-events: auto; }
-.vs-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 12px; border-radius: 10px; background: rgba(11, 31, 51, 0.82); color: var(--white); font-size: 14px; font-weight: 600; }
+.vs-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 50px; white-space: nowrap; padding: 0 12px; border-radius: 10px; background: rgba(11, 31, 51, 0.82); color: var(--white); font-size: 14px; font-weight: 600; }
 .vs-chip-tag { padding: 2px 7px; border-radius: 6px; background: var(--orange); color: var(--ink); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
 .vs-btn {
   display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
@@ -140,6 +140,12 @@
     border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(11, 31, 51, 0.25);
   }
   .vs > .element-panel { width: clamp(320px, 28vw, 380px); }
+}
+/* A tablet in portrait (or a narrow window): two docked panels would leave the view a strip, so the element details
+   take the results' place until they are closed, as on a phone, and get a little more room. */
+@media (min-width: 900px) and (max-width: 1099px) {
+  .vs-has-element .vs-results { display: none; }
+  .vs > .element-panel { width: clamp(340px, 40vw, 420px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .vs-btn, .vs-check, .vs-switch-track, .vs-switch-knob { transition: none; }
