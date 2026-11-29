@@ -5,8 +5,8 @@ import type { Page } from '@playwright/test'
 const NAV = [
   { id: 'how', label: 'How it works', heading: 'How it works' },
   { id: 'live', label: 'Live AR', heading: 'See the BIM model live, through your camera' },
-  { id: 'model', label: '3D model', heading: 'No site? Three quicker ways in', page: '/model' },
   { id: 'virtual', label: 'Virtual demo', heading: 'Try the idea in a virtual demo' },
+  { id: 'model', label: '3D model', heading: 'The whole building, in 3D', page: '/model' },
   { id: 'checks', label: 'Checks', heading: 'Review every check in one place', page: '/checks' },
   { id: 'about', label: 'About', heading: 'AR × BIM × AI, where the work happens' },
 ] as const
@@ -200,23 +200,31 @@ test.describe('start page', () => {
     })
   }
 
-  test('the 3D model section shows the model and opens it; the virtual demo is still the start, the desk sheet keeps both links @handheld', async ({ page }) => {
+  test('the 3D model section, after the virtual demo, shows the model and opens it @handheld', async ({ page }) => {
     await page.goto('/')
-    const section = page.locator('section#model')
-    const cards = section.locator('.live-alt-cards > li')
-    await expect(cards.locator('h3')).toHaveText(['The 3D model', 'The virtual demo', 'On your desk · 1:100'])
+    const order = await page.locator('main.home > section[id]').evaluateAll((els) => els.map((e) => e.id))
+    expect(order.filter((id) => id !== 'demo')).toEqual(['how', 'live', 'virtual', 'model', 'checks', 'about'])
+    const card = page.locator('section#model .way-model')
+    await expect(card.locator('h3')).toHaveText('The 3D model')
     // The model card carries a picture of the model, with its colour key.
-    const picture = cards.nth(0).getByRole('img', { name: /3D model of the demo building/ })
+    const picture = card.getByRole('img', { name: /3D model of the demo building/ })
     await picture.scrollIntoViewIfNeeded()
     await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
-    await expect(cards.nth(0).getByRole('list', { name: 'Colour key' }).getByRole('listitem')).toHaveText(['Columns', 'Beams', 'Trusses', 'Purlins', 'Bracing', 'Rebar'])
-    await expect(cards.nth(1)).toContainText('Start here')
-    await expect(cards.nth(1).getByRole('link', { name: 'Try the virtual demo' })).toHaveAttribute('href', '/#virtual')
-    await expect(cards.nth(2).getByRole('link', { name: 'Open live AR' })).toHaveAttribute('href', '/a/site/D1')
-    await expect(cards.nth(2).getByRole('link', { name: 'Download the desk sheet' })).toHaveAttribute('href', '/sheets/site-D1.pdf')
-    await cards.nth(0).getByRole('link', { name: 'Open the 3D model' }).click()
+    await expect(card.getByRole('list', { name: 'Colour key' }).getByRole('listitem')).toHaveText(['Columns', 'Beams', 'Trusses', 'Purlins', 'Bracing', 'Rebar'])
+    await card.getByRole('link', { name: 'Open the 3D model' }).click()
     await expect(page).toHaveURL(/\/model$/)
     await expect(page.locator('.model-card')).toBeVisible()
+  })
+
+  test('No site? Two quicker ways in, under live AR: the virtual demo is the start, the desk sheet keeps both links @handheld', async ({ page }) => {
+    await page.goto('/')
+    const cards = page.locator('section#live .live-alt-cards > li')
+    await expect(page.locator('section#live .live-alt-title')).toHaveText('No site? Two quicker ways in')
+    await expect(cards.locator('h3')).toHaveText(['The virtual demo', 'On your desk · 1:100'])
+    await expect(cards.nth(0)).toContainText('Start here')
+    await expect(cards.nth(0).getByRole('link', { name: 'Try the virtual demo' })).toHaveAttribute('href', '/#virtual')
+    await expect(cards.nth(1).getByRole('link', { name: 'Open live AR' })).toHaveAttribute('href', '/a/site/D1')
+    await expect(cards.nth(1).getByRole('link', { name: 'Download the desk sheet' })).toHaveAttribute('href', '/sheets/site-D1.pdf')
   })
 
   test('the Checks section says what the page does, shows a picture of it, and one button opens Checks @handheld', async ({ page }) => {
@@ -255,7 +263,7 @@ test.describe('start page', () => {
     await page.locator('.home-ctas').getByRole('link', { name: 'Try the virtual demo' }).click()
     await expect(page).toHaveURL(/\/#virtual$/)
     await expect.poll(() => sectionOffset(page, 'virtual')).toBeLessThanOrEqual(4)
-    // The start-here card among the three quicker ways in goes to the same section.
+    // The start-here card among the two quicker ways in goes to the same section.
     await page.evaluate(() => window.scrollTo(0, 0))
     await page.locator('.live-alt-cards').getByRole('link', { name: 'Try the virtual demo' }).click()
     await expect(page).toHaveURL(/\/#virtual$/)

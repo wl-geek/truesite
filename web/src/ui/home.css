@@ -196,7 +196,7 @@
 @media (min-width: 960px) and (hover: hover) { .vp-card-sim:hover .vp-go { background: #ff7f33; } }
 
 /* Virtual demo section: why it's simulated, and the three steps. */
-.sim-why { margin: 18px 0; padding: 16px 18px; border-left: 4px solid var(--orange); border-radius: 0 12px 12px 0; background: var(--paper); }
+.sim-why { margin: 18px 0; padding: 16px 18px; border-left: 4px solid var(--orange); border-radius: 0 12px 12px 0; background: var(--white); }
 .sim-why h3 { margin: 0 0 6px; font-size: 18px; }
 .sim-why p { margin: 0 0 8px; max-width: 46em; }
 .sim-why p:last-child { margin-bottom: 0; }
@@ -252,7 +252,7 @@
 @media (min-width: 1040px) { .home-steps { grid-template-columns: repeat(4, 1fr); } }
 
 /* Under the virtual demo's spots: the cluttered site. */
-.sim-more { display: grid; gap: 12px; align-items: center; margin: 18px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.sim-more { display: grid; gap: 12px; align-items: center; margin: 18px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); }
 .sim-more span { color: var(--muted); }
 .sim-more strong { color: var(--ink); }
 .sim-more .btn { justify-self: start; }
@@ -260,7 +260,9 @@
 
 /* ---- the 3D model section: the ways in without a site ---- */
 /* The 3D model leads as a wide panel with the render; the virtual demo (start here) and the desk sheet follow side by side. */
-.live-alt-cards { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.live-alt-head { margin: 36px 0 14px; }
+.home .live-alt-title { margin: 0 0 6px; font-size: clamp(20px, 2.6vw, 24px); line-height: 1.2; letter-spacing: -0.01em; }
+.live-alt-cards, .model-cards { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .way-model { gap: 0; padding: 0; overflow: hidden; }
 .way-model-visual { display: grid; align-content: center; margin: 0; background: var(--home-render-bg); }
 .way-model-frame { position: relative; }
