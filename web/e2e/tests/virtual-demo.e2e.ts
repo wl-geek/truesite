@@ -40,7 +40,7 @@ test.describe('virtual demo', () => {
   for (const v of VIEWPOINTS) {
     test(`${v.id}: intro, look around, the BIM overlay switch, Check as-built with the offline stand-in`, async ({ page, log }) => {
       const uploads = await recordCheckUploads(page)
-      await enterVirtualSite(page, v.id)
+      await enterVirtualSite(page, v.id, { onTheCode: true })
       await expect(page).toHaveTitle('Virtual demo · TrueSite')
       await expect(page.locator('.vs-chip')).toHaveText(`Virtual demo${v.id} · ${v.name}`)
       const coach = page.getByRole('note')
@@ -48,6 +48,12 @@ test.describe('virtual demo', () => {
       await expect(coach).toContainText('drag, or use the arrow keys.')
       await expect(page.locator('canvas.vs-canvas')).toBeFocused() // arrow keys work straight away
 
+      // Where the work is overhead (P3, P4) the view opens on the code: the coach's button looks up at it first.
+      const lookUp = page.getByRole('button', { name: 'Look up at the roof' })
+      if (await lookUp.count()) {
+        await lookUp.click()
+        await page.waitForTimeout(900) // the eased turn
+      }
       // Turn on the spot: the first key puts the coach away, the next ones turn the view.
       await page.keyboard.press('ArrowLeft')
       await expect(coach).toBeHidden()
@@ -424,7 +430,7 @@ test.describe('virtual demo', () => {
     test.skip(!isMobile, 'touch devices only')
     await motionAccess(page, 'granted')
     await enterVirtualSite(page, 'P1')
-    await expect(page.getByRole('note')).toContainText(/drag, or tap Turn with device and turn your (phone|iPad|iPhone)\./)
+    await expect(page.getByRole('note')).toContainText(/drag, or switch on Turn with device and turn your (phone|iPad|iPhone)\./)
     const tools = page.getByRole('toolbar', { name: 'View' })
     await expect(tools.getByRole('switch')).toHaveCount(3) // BIM overlay, Site clutter, Turn with device: one kind of control
     const turn = tools.getByRole('switch', { name: 'Turn with device' })

@@ -602,7 +602,7 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
           <p><strong>You're on the X at {vp.id}.</strong> The BIM design is laid over the simulated site, like live AR, and a
             few defects are planted {overhead ? 'in the roof above you' : 'in this view'}.</p>
           <ul>
-            <li>Turn on the spot: {touch ? `drag, or tap Turn with device and turn your ${handheld}` : 'drag, or use the arrow keys'}.</li>
+            <li>Turn on the spot: {touch ? `drag, or switch on Turn with device and turn your ${handheld}` : 'drag, or use the arrow keys'}.</li>
             <li>Tap an element for its details; switch the BIM overlay off to see the bare site.</li>
             <li>{overhead ? 'Look up at the roof' : 'Aim at the work'} and tap <strong>Check as-built</strong>.</li>
             {clutter && <li>This is the cluttered test site: pallets, props, scaffolding and people that the model doesn't have.</li>}
