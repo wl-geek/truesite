@@ -304,16 +304,21 @@ def _api_error(cls, code, status):
     return cls(code, {"error": {"code": code, "message": "m", "status": status}})
 
 
-def test_a_quota_refusal_carries_googles_retry_delay():
+def test_a_quota_refusal_carries_googles_retry_delay(monkeypatch):
+    monkeypatch.setattr(gc, "_sleep", lambda s: None)
+    gc._sick.clear()
     quota = genai_errors.ClientError(429, {"error": {"code": 429, "message": "quota", "status": "RESOURCE_EXHAUSTED", "details": [
         {"@type": "type.googleapis.com/google.rpc.QuotaFailure"},
         {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "37.5s"}]}})
     with pytest.raises(gc.GeminiError) as info:
-        gc.check_asbuilt(PHOTO, RENDER, CONTEXT, client=FakeClient(quota, quota, quota))
+        gc.check_asbuilt(PHOTO, RENDER, CONTEXT, client=FakeClient(quota, quota, quota))  # 38 s: no wait, move on
     assert info.value.kind == "rate_limited" and info.value.retry_after_s == 38
-    with pytest.raises(gc.GeminiError) as plain:  # no RetryInfo: unknown
-        gc.check_asbuilt(PHOTO, RENDER, CONTEXT, client=FakeClient(*[_api_error(genai_errors.ClientError, 429, "RESOURCE_EXHAUSTED")] * 3))
+    assert 30 < gc._sick[gc.MODEL_ID] - gc.time.monotonic() <= 38  # skipped as long as Google asked, at most 45 s
+    gc._sick.clear()
+    with pytest.raises(gc.GeminiError) as plain:  # no RetryInfo: unknown (the first model is tried twice more)
+        gc.check_asbuilt(PHOTO, RENDER, CONTEXT, client=FakeClient(*[_api_error(genai_errors.ClientError, 429, "RESOURCE_EXHAUSTED")] * 5))
     assert plain.value.retry_after_s is None
+    gc._sick.clear()
 
 
 @pytest.mark.parametrize("exc,kind,status", [
@@ -330,8 +335,10 @@ def test_a_quota_refusal_carries_googles_retry_delay():
     (auth_errors.RefreshError("invalid_grant"), "bad_request", None),
     (auth_errors.RefreshError("metadata server busy", retryable=True), "unavailable", None),
 ])
-def test_errors_are_translated(exc, kind, status):
-    client = FakeClient(exc, exc, exc, exc)  # a 429/503/504 also fails on both fallback models (a 504 twice on the last)
+def test_errors_are_translated(exc, kind, status, monkeypatch):
+    monkeypatch.setattr(gc, "_sleep", lambda s: None)
+    gc._sick.clear()
+    client = FakeClient(*[exc] * 6)  # a 429/503/504 also fails on both fallback models (a 429 thrice on the first)
     with pytest.raises(gc.GeminiError) as info:
         gc.check_asbuilt(PHOTO, RENDER, CONTEXT, client=client)
     assert (info.value.kind, info.value.status) == (kind, status)
@@ -553,7 +560,8 @@ def test_sdk_retries_once_on_503_then_succeeds():
     assert len(calls) == 2 and out["result"] == GOOD_CHECK
 
 
-def test_sdk_gives_up_after_two_429s_on_each_model():
+def test_sdk_gives_up_after_two_429s_on_each_model(monkeypatch):
+    monkeypatch.setattr(gc, "_sleep", lambda s: None)
     calls = []
 
     def handler(request):
@@ -566,10 +574,72 @@ def test_sdk_gives_up_after_two_429s_on_each_model():
     models = [gc.MODEL_ID, *gc.FALLBACK_MODEL_IDS]
     assert info.value.kind == "rate_limited" and len(calls) == 2 * len(models)  # two SDK tries on each model in turn
     assert [str(c.url).split("/models/")[1].split(":")[0] for c in calls] == [m for m in models for _ in (0, 1)]
-    calls.clear()  # the check sets its own retry policy: no SDK retry, straight on to the next model
+    calls.clear()  # the check sets its own retry policy: no SDK retry; the first model is tried again after a
+    gc._sick.clear()  # short wait (a per-minute limit), then each next model once
     with pytest.raises(gc.GeminiError):
         gc.check_asbuilt(PHOTO, RENDER, CONTEXT, client=mock_client(handler, api_key="K"))
-    assert [str(c.url).split("/models/")[1].split(":")[0] for c in calls] == models
+    tried = [str(c.url).split("/models/")[1].split(":")[0] for c in calls]
+    assert tried == [models[0]] * (1 + gc.RATE_LIMIT_RETRIES) + models[1:]
+    gc._sick.clear()
+
+
+def _rate_limited():
+    return _api_error(genai_errors.ClientError, 429, "RESOURCE_EXHAUSTED")
+
+
+def test_a_rate_limited_check_waits_and_tries_gemini_3_8_again(monkeypatch):
+    # 29 Nov: a burst of checks hit 429 and every check for the next five minutes ran on 3.5 Flash, with poorer
+    # results. A per-minute limit clears in seconds: wait and try the same model before a weaker one.
+    gc._sick.clear()
+    waits = []
+    monkeypatch.setattr(gc, "_sleep", waits.append)
+    client = FakeClient(_rate_limited(), _rate_limited(), fake_response(GOOD_CHECK))
+    out = gc.check_asbuilt(PHOTO, RENDER, CONTEXT, client=client)
+    assert out["result"] == GOOD_CHECK
+    assert [c["model"] for c in client.models.calls] == [gc.MODEL_ID] * 3
+    assert len(waits) == 2 and 0 < waits[0] < waits[1] <= 2 * gc.RATE_LIMIT_BACKOFF_S * 1.25
+    assert gc.MODEL_ID not in gc._sick
+
+
+def test_a_check_still_rate_limited_moves_on_and_skips_the_model_for_under_a_minute(monkeypatch):
+    gc._sick.clear()
+    monkeypatch.setattr(gc, "_sleep", lambda s: None)
+    client = FakeClient(_rate_limited(), _rate_limited(), _rate_limited(), fake_response(GOOD_CHECK))
+    out = gc.check_asbuilt(PHOTO, RENDER, CONTEXT, client=client)
+    assert out["result"] == GOOD_CHECK
+    assert [c["model"] for c in client.models.calls] == [gc.MODEL_ID] * 3 + [gc.FALLBACK_MODEL_IDS[0]]
+    left = gc._sick[gc.MODEL_ID] - gc.time.monotonic()
+    assert 0 < left <= gc.RATE_LIMIT_COOLDOWN_S < 60  # not the five minutes a hung model gets
+    gc._sick.clear()
+
+
+def test_a_rate_limited_call_does_not_wait_past_its_budget(monkeypatch):
+    gc._sick.clear()
+    waits = []
+    monkeypatch.setattr(gc, "_sleep", waits.append)
+    now = [0.0]
+    monkeypatch.setattr(gc.time, "monotonic", lambda: now[0])
+    client = FakeClient(_rate_limited(), fake_response({"answer": "a", "cited_properties": [], "confidence": 1}))
+    real = client.models.generate_content
+
+    def late(**kwargs):  # the first try comes back with too little budget left for a wait and another try
+        now[0] = gc.MODEL_BUDGET_S - gc.MODEL_MIN_ATTEMPT_S - 0.5
+        return real(**kwargs)
+    client.models.generate_content = late
+    out = gc.ask_element({"ifc_class": "IfcWall", "name": "W", "props": {}}, "Height?", client=client)
+    assert out["result"]["answer"] == "a" and waits == []
+    assert [c["model"] for c in client.models.calls] == [gc.MODEL_ID, gc.FALLBACK_MODEL_IDS[0]]
+    gc._sick.clear()
+
+
+def test_a_503_still_moves_on_at_once():
+    gc._sick.clear()
+    busy = _api_error(genai_errors.ServerError, 503, "UNAVAILABLE")
+    client = FakeClient(busy, fake_response(GOOD_CHECK))
+    gc.check_asbuilt(PHOTO, RENDER, CONTEXT, client=client)
+    assert [c["model"] for c in client.models.calls] == [gc.MODEL_ID, gc.FALLBACK_MODEL_IDS[0]]
+    assert gc._sick[gc.MODEL_ID] - gc.time.monotonic() > gc.RATE_LIMIT_COOLDOWN_S  # a real outage: the long skip
+    gc._sick.clear()
 
 
 def test_sdk_does_not_retry_400():

@@ -20,6 +20,7 @@ import json
 import logging
 import math
 import os
+import random
 import re
 import time
 from typing import Annotated, Any, Optional
@@ -59,6 +60,14 @@ MODEL_MIN_ATTEMPT_S = 8.0
 # call waits for it (18 Oct: every gemini-3.8-flash call hung for 22 s while 3.5 Flash answered in 2 s).
 SICK_COOLDOWN_S = 300.0
 _sick: dict[str, float] = {}  # model -> time.monotonic() until which it is skipped
+# A 429 is a per-minute limit, not an outage (29 Nov: a burst of checks hit it, and the next five minutes of checks ran
+# on 3.5 Flash). With time left, the first model is tried again after a short wait (2 s, then 4 s, +/-25%); if it is
+# still refused, the next model answers and the first is skipped for under a minute only.
+RATE_LIMIT_RETRIES = 2
+RATE_LIMIT_BACKOFF_S = 2.0
+RATE_LIMIT_COOLDOWN_S = 45.0
+RATE_LIMIT_MAX_WAIT_S = 6.0  # Google asks for a longer wait: move on at once, and skip the model that long (<= 45 s)
+_sleep = time.sleep  # tests replace it
 
 
 def _model_order(first: str) -> list[str]:
@@ -567,7 +576,8 @@ def _generate(client: Any, request: dict, deadline_retries: int = 0, end: Option
     cap_ms = own.timeout if own is not None and own.timeout else REQUEST_TIMEOUT_MS
     last: Optional[GeminiError] = None
     for i, model in enumerate(models):
-        for attempt in range(deadline_retries + 1):
+        hung = limited = 0
+        while True:
             call = {**request, "model": model}
             if end is not None:
                 left = end - time.monotonic()
@@ -585,14 +595,26 @@ def _generate(client: Any, request: dict, deadline_retries: int = 0, end: Option
                     log.warning("gemini %s hung (%s): trying %s", model, err, models[i + 1])
                     _sick[model] = time.monotonic() + SICK_COOLDOWN_S
                     break
-                if _is_deadline(err) and attempt < deadline_retries:
+                if _is_deadline(err) and hung < deadline_retries:
+                    hung += 1
                     log.warning("gemini %s hung (%s): trying it again", model, err)
                     continue
+                advised = err.retry_after_s if err.status == 429 else None  # Google's RetryInfo, when it sends one
+                if (err.status == 429 and end is not None and i == 0 and limited < RATE_LIMIT_RETRIES
+                        and (advised is None or advised <= RATE_LIMIT_MAX_WAIT_S)):
+                    pause = advised or RATE_LIMIT_BACKOFF_S * 2 ** limited * random.uniform(0.75, 1.25)
+                    if end - time.monotonic() - pause >= min_attempt_s:
+                        limited += 1
+                        log.warning("gemini %s rate limited (%s): trying it again in %.1f s", model, err, pause)
+                        _sleep(pause)
+                        continue
                 if err.status not in (429, 503) or i == len(models) - 1:
                     raise err from exc
                 log.warning("gemini %s unavailable (%s): trying %s", model, err, models[i + 1])
                 if end is not None:
-                    _sick[model] = time.monotonic() + SICK_COOLDOWN_S
+                    skip = (min(advised or RATE_LIMIT_COOLDOWN_S, RATE_LIMIT_COOLDOWN_S) if err.status == 429
+                            else SICK_COOLDOWN_S)
+                    _sick[model] = time.monotonic() + skip
                 break
     raise AssertionError("unreachable")
 
