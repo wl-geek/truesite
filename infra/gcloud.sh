@@ -197,7 +197,10 @@ deploy() {
   [ -f Dockerfile ] && [ -d bim ] && [ -d web ] || die "run this from the repo root"
   local url env secrets=""
   env="STORE_BACKEND=gcp,GCS_BUCKET=$BUCKET,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GEMINI_MODE=live"
-  env="$env,DAILY_CHECK_CAP=300,DAILY_ASK_CAP=300,CHECKS_PER_IP_PER_HOUR=30,TRUSTED_PROXY_HOPS=1"  # judges share office IPs
+  # Abuse limits, overridable for an event (judges and a venue share one IP; a livestream sends visitors), e.g.
+  #   DAILY_CHECK_CAP=600 CHECKS_PER_IP_PER_HOUR=60 make deploy
+  env="$env,DAILY_CHECK_CAP=${DAILY_CHECK_CAP:-300},DAILY_ASK_CAP=${DAILY_ASK_CAP:-300}"
+  env="$env,CHECKS_PER_IP_PER_HOUR=${CHECKS_PER_IP_PER_HOUR:-30},TRUSTED_PROXY_HOPS=1"
   # The close-up second look (server/app/verify.py): about US$0.05 a check with it, US$0.013 without. CHECK_VERIFY=0 turns it off.
   env="$env,CHECK_VERIFY=${CHECK_VERIFY:-1}"
   # The full second look (a close-up for every mark, a confirming look before a new flag, the site objects read first,
