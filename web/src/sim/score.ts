@@ -3,6 +3,7 @@
  * Gemini flag it? Plus anything flagged that we didn't plant. Gemini never sees the planted list.
  */
 import type { Finding } from '../api/types'
+import { CHECK_RANGE_M } from '../check/judgeable'
 import { MAX_MARKS } from '../check/marks'
 import type { Deviation, ViewpointId } from './asBuilt'
 
@@ -54,6 +55,6 @@ export function scoreLine(s: Score): string {
 export function notCheckedText(s: Score): { heading: string; note: string } {
   return {
     heading: `Not checked in this view (${s.notChecked.length})`,
-    note: `Out of view, or not among the ${MAX_MARKS} elements marked for the check. Turn, or step in at another QR spot, to check them.`,
+    note: `Out of view, over ${CHECK_RANGE_M} m away, or not among the ${MAX_MARKS} elements marked for the check. Turn, or step in at another QR spot, to check them.`,
   }
 }

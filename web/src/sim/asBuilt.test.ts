@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { describeDeviation, direction, plantedNote, SITE_AS_BUILT } from './asBuilt'
+import { describeDeviation, direction, plantedNote, SIDEWAYS_MIN_M, SITE_AS_BUILT } from './asBuilt'
 
 const elements: { name: string }[] = JSON.parse(readFileSync(new URL('../../../bim/models/site/elements.json', import.meta.url), 'utf8'))
 
@@ -92,5 +92,22 @@ describe('plantedNote', () => {
     expect(plantedNote('Column cage B2')).toBe('moved with RC column B2: about 60 cm west of the design')
     expect(plantedNote('Purlin P4 B-C')).toBe('missing')
     expect(plantedNote('Beam A1-B1')).toBe('nothing: it was built as designed')
+  })
+
+  it('a shifted element is scored only from the spots that see it move sideways (a shift along the line of sight shows in no photo)', async () => {
+    const { SITE_VIEWPOINTS } = await import('../ui/siteViewpoints')
+    const boxes: { name: string; bbox_m: number[][] }[] = JSON.parse(readFileSync(new URL('../../../bim/models/site/elements.json', import.meta.url), 'utf8'))
+    const byName = new Map(boxes.map((e) => [e.name, e]))
+    for (const d of SITE_AS_BUILT) {
+      if (d.kind !== 'shifted') continue
+      const [[x0, y0, z0], [x1, y1, z1]] = byName.get(d.element)!.bbox_m
+      for (const v of SITE_VIEWPOINTS) {
+        const to = [(x0 + x1) / 2 - v.stand[0], (y0 + y1) / 2 - v.stand[1], (z0 + z1) / 2 - 1.5]
+        const len = Math.hypot(...to)
+        const along = d.offsetM.reduce((a, o, i) => a + (o * to[i]) / len, 0)
+        const sideways = Math.sqrt(Math.max(0, d.offsetM.reduce((a, o) => a + o * o, 0) - along * along))
+        expect(!!d.notShownAt?.includes(v.id), `${d.element} from ${v.id}: ${sideways.toFixed(2)} m sideways`).toBe(sideways < SIDEWAYS_MIN_M)
+      }
+    }
   })
 })

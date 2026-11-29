@@ -79,13 +79,15 @@ export function keyDims(el: Element): string {
  * Visible elements -> numbered marks: known elements only, one per GUID. By class priority, and within a priority
  * the element types take turns, each type's elements in order of markWeight (size, towards the centre of the frame),
  * so thin members and guardrails where the person aimed get checked in a view full of big beams.
+ * `judgeable`: an element this photo can't settle (too far, or only a sliver in the picture: check/judgeable.ts) gets no mark.
  */
 export function selectMarks(visible: readonly VisibleElement[], indexToGuid: readonly string[], elements: ReadonlyMap<string, Element>,
-  max = MAX_MARKS): MarkedElement[] {
+  max = MAX_MARKS, judgeable?: (el: Element) => boolean): MarkedElement[] {
   const best = new Map<string, VisibleElement>()
   for (const v of visible) {
     const guid = indexToGuid[v.index]
-    if (!guid || !elements.has(guid)) continue
+    const known = guid ? elements.get(guid) : undefined
+    if (!guid || !known || (judgeable && !judgeable(known))) continue
     const prev = best.get(guid)
     if (!prev || v.pixels > prev.pixels) best.set(guid, v)
   }

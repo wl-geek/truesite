@@ -14,7 +14,8 @@ import { designColourOfClass, renderDesignImage, renderIdBuffer } from '../scene
 import { KIND_COLOURS, paintOf } from '../scene/palette'
 import type { LoadedModel } from '../scene/loadModel'
 import { viewNote, type ConstructionLook } from '../scene/look'
-import { drawMarks, markCentres, selectMarks } from './marks'
+import { canJudge } from './judgeable'
+import { drawMarks, markCentres, MAX_MARKS, selectMarks } from './marks'
 import { paintMask, ringMask, ringSize } from './outlines'
 import { canvasToJpeg, canvasToPng } from './snapshot'
 
@@ -126,9 +127,13 @@ export async function runCheck(input: CheckInput): Promise<CheckOutcome> {
     look?.update(CAMERA_AT) // the cut plane and view distance at the snapshot pose
     const clip = look?.clipPlanes() ?? []
     const { w: iw, h: ih } = idBufferSize(videoW, videoH)
-    const ids = await renderIdBuffer(renderer, scene, model, cameraFor(K, videoW, videoH, iw, ih), iw, ih, clip)
+    const idCamera = cameraFor(K, videoW, videoH, iw, ih)
+    const ids = await renderIdBuffer(renderer, scene, model, idCamera, iw, ih, clip)
     const visible = visibleFromIdBuffer(ids.buf, iw, ih)
-    marks = selectMarks(visible, ids.indexToGuid, input.elements)
+    // The camera sits at the origin, so the model's world matrix takes model metres straight to the camera.
+    const toCamera = model.ifcRoot.matrixWorld.elements
+    marks = selectMarks(visible, ids.indexToGuid, input.elements, MAX_MARKS,
+      (el) => canJudge(el, toCamera, idCamera.projectionMatrix.elements, input.anchor.scale))
     if (!marks.length) {
       return { response: null, saved: null, error: new ApiError('nothing_visible', 0, 'nothing_visible'), marks, render: null, viewNote: note }
     }
