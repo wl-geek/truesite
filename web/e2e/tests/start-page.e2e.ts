@@ -1,12 +1,17 @@
 import { expectClean, expect, test, VIEWPOINTS } from '../support/fixtures'
 import type { Page } from '@playwright/test'
 
-const SECTIONS = [
+/** The nav, in order: every item is a section of the start page. Two also have a page of their own (`page`). */
+const NAV = [
   { id: 'how', label: 'How it works', heading: 'How it works' },
   { id: 'live', label: 'Live AR', heading: 'See the BIM model live, through your camera' },
+  { id: 'model', label: '3D model', heading: 'No site? Three quicker ways in', page: '/model' },
   { id: 'virtual', label: 'Virtual demo', heading: 'Try the idea in a virtual demo' },
+  { id: 'checks', label: 'Checks', heading: 'Review every check in one place', page: '/checks' },
   { id: 'about', label: 'About', heading: 'AR × BIM × AI, where the work happens' },
 ] as const
+/** The nav links that scroll to their section; the other two open their page. */
+const SECTIONS = NAV.filter((n) => !('page' in n))
 
 /** Top of a section relative to the bottom of the sticky top bar, once smooth scrolling has settled. */
 async function sectionOffset(page: Page, id: string): Promise<number> {
@@ -38,13 +43,17 @@ async function sectionLinks(page: Page) {
 }
 
 test.describe('start page', () => {
-  test('one page: hero, How it works, Live AR, Virtual demo, About, in that order; loads cleanly @handheld', async ({ page, log }) => {
+  test('one page: hero, the demo video, then a section per nav item, in the nav\'s order; loads cleanly @handheld', async ({ page, log }) => {
     await page.goto('/')
     await expect(page).toHaveTitle('TrueSite · AR × BIM × AI for construction')
     await expect(page.getByRole('heading', { level: 1, name: 'See the design where you build. Check the build against it.' })).toBeVisible()
-    for (const s of SECTIONS) await expect(page.locator(`section#${s.id}`).getByRole('heading', { name: s.heading, exact: true }).first()).toBeAttached()
+    for (const s of NAV) await expect(page.locator(`section#${s.id}`).getByRole('heading', { level: 2, name: s.heading, exact: true })).toBeAttached()
     const order = await page.evaluate(() => [...document.querySelectorAll('main section[id]')].map((s) => s.id))
-    expect(order).toEqual(['demo', 'how', 'live', 'virtual', 'about'])
+    expect(order).toEqual(['demo', ...NAV.map((s) => s.id)])
+    // The nav lists the same items in the same order (in the menu on a phone).
+    const nav = await sectionLinks(page)
+    await expect(nav.getByRole('link')).toHaveText(NAV.map((s) => s.label))
+    if (await page.locator('#tb-menu').isVisible()) await page.keyboard.press('Escape')
     await expect(page.getByText('Visual check, not a survey: offsets are rough, in tens of centimetres.')).toBeVisible()
     await expect(page.locator('footer')).toContainText('Google Cloud AI Builder Cup 2026')
     await page.waitForLoadState('networkidle')
@@ -95,6 +104,99 @@ test.describe('start page', () => {
     await expect(page.locator('.tb-nav [aria-current]')).toHaveCount(0)
   })
 
+  test('scrolling from top to bottom, the marker visits every nav item in order, none skipped @handheld', async ({ page }) => {
+    await page.goto('/')
+    await page.waitForLoadState('networkidle')
+    // The bar, or the phone menu: it stays open while the page scrolls under it.
+    const nav = await sectionLinks(page)
+    const marked = () => nav.locator('[aria-current]').evaluateAll((els) => els.map((e) => `${e.textContent} (${e.getAttribute('aria-current')})`))
+    expect(await marked()).toEqual([]) // the hero is not a nav item
+    const visited: string[] = []
+    const step = Math.round((page.viewportSize()?.height ?? 800) / 6)
+    for (let y = step, done = false; !done; y += step) {
+      done = await page.evaluate(async (y) => {
+        window.scrollTo(0, y)
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))) // the marker follows on the next frame
+        return window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4
+      }, y)
+      await page.waitForTimeout(20)
+      const now = await marked()
+      expect(now.length, `one marker at most, ${y} px down`).toBeLessThanOrEqual(1)
+      if (now.length && now[0] !== visited.at(-1)) visited.push(now[0])
+    }
+    expect(visited).toEqual(NAV.map((s) => `${s.label} (location)`))
+    // And back up: the same items in reverse, down to none in the hero.
+    const back: string[] = []
+    for (let y = await page.evaluate(() => window.scrollY); y > -step; y -= step) {
+      await page.evaluate(async (y) => {
+        window.scrollTo(0, Math.max(0, y))
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      }, y)
+      await page.waitForTimeout(20)
+      const now = await marked()
+      if (now.length && now[0] !== back.at(-1)) back.push(now[0])
+    }
+    expect(back).toEqual(NAV.map((s) => `${s.label} (location)`).reverse())
+    expect(await marked()).toEqual([])
+  })
+
+  for (const s of NAV.filter((n) => 'page' in n)) {
+    test(`a shared /#${s.id} link lands on the ${s.label} section, and the ${s.label} nav link still opens its page @handheld`, async ({ page }) => {
+      await page.goto(`/#${s.id}`)
+      await expect(page.locator(`section#${s.id}`).getByRole('heading', { level: 2, name: s.heading })).toBeVisible()
+      await expect.poll(() => sectionOffset(page, s.id)).toBeLessThanOrEqual(4)
+      expect(Math.abs(await sectionOffset(page, s.id)), `${s.id} top vs the bar`).toBeLessThanOrEqual(4)
+      // On the start page the link marks where the reader is; it is not the current page.
+      let nav = await sectionLinks(page)
+      await expect(nav.getByRole('link', { name: s.label, exact: true })).toHaveAttribute('aria-current', 'location')
+      await expect(nav.locator('[aria-current]')).toHaveCount(1)
+      await expect(nav.getByRole('link', { name: s.label, exact: true })).toHaveAttribute('href', s.page)
+      await nav.getByRole('link', { name: s.label, exact: true }).click()
+      await expect(page).toHaveURL(new RegExp(`${s.page}$`))
+      nav = await sectionLinks(page)
+      await expect(nav.getByRole('link', { name: s.label, exact: true })).toHaveAttribute('aria-current', 'page')
+      await expect(nav.locator('[aria-current]')).toHaveCount(1)
+    })
+  }
+
+  test('the 3D model section shows the model and opens it; the virtual demo is still the start, the desk sheet keeps both links @handheld', async ({ page }) => {
+    await page.goto('/')
+    const section = page.locator('section#model')
+    const cards = section.locator('.live-alt-cards > li')
+    await expect(cards.locator('h3')).toHaveText(['The 3D model', 'The virtual demo', 'On your desk · 1:100'])
+    // The model card carries a picture of the model, with its colour key.
+    const picture = cards.nth(0).getByRole('img', { name: /3D model of the demo building/ })
+    await picture.scrollIntoViewIfNeeded()
+    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+    await expect(cards.nth(0).getByRole('list', { name: 'Colour key' }).getByRole('listitem')).toHaveText(['Columns', 'Beams', 'Trusses', 'Purlins', 'Bracing', 'Rebar'])
+    await expect(cards.nth(1)).toContainText('Start here')
+    await expect(cards.nth(1).getByRole('link', { name: 'Try the virtual demo' })).toHaveAttribute('href', '/#virtual')
+    await expect(cards.nth(2).getByRole('link', { name: 'Open live AR' })).toHaveAttribute('href', '/a/site/D1')
+    await expect(cards.nth(2).getByRole('link', { name: 'Download the desk sheet' })).toHaveAttribute('href', '/sheets/site-D1.pdf')
+    await cards.nth(0).getByRole('link', { name: 'Open the 3D model' }).click()
+    await expect(page).toHaveURL(/\/model$/)
+    await expect(page.locator('.model-card')).toBeVisible()
+  })
+
+  test('the Checks section says what the page does, shows a picture of it, and one button opens Checks @handheld', async ({ page }) => {
+    await page.goto('/')
+    const section = page.locator('section#checks')
+    for (const point of ['See what Gemini saw.', 'Confirm or dismiss.', 'Compare two viewpoints.', 'Keep the audit trail.']) {
+      await expect(section.getByText(point)).toBeVisible()
+    }
+    // The picture is a picture: hidden from assistive tech, nothing in it to tap, and its caption says it is illustrative.
+    const picture = section.locator('figure')
+    await expect(picture.locator('figcaption')).toHaveText('One check in Checks, after a person\'s review. The findings are illustrative.')
+    await expect(picture.locator('[aria-hidden="true"]')).toContainText('Confirmed by you')
+    await expect(picture.locator('a, button, [tabindex]')).toHaveCount(0)
+    // No measured numbers on the start page: no confidence value, no score.
+    expect(await section.innerText()).not.toMatch(/\d\.\d\d|\d+ ?%|\d+ of \d+/)
+    await expect(section.getByRole('link')).toHaveCount(1)
+    await section.getByRole('link', { name: 'Open Checks' }).click()
+    await expect(page).toHaveURL(/\/checks$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Checks' })).toBeVisible()
+  })
+
   test('a shared /#about link lands on About; the brand goes back to the top', async ({ page }) => {
     await page.goto('/#about')
     await expect.poll(() => sectionOffset(page, 'about')).toBeLessThanOrEqual(4)
@@ -112,7 +214,7 @@ test.describe('start page', () => {
     await page.locator('.home-ctas').getByRole('link', { name: 'Try the virtual demo' }).click()
     await expect(page).toHaveURL(/\/#virtual$/)
     await expect.poll(() => sectionOffset(page, 'virtual')).toBeLessThanOrEqual(4)
-    // The first of the three quicker ways in, under live AR, goes to the same section.
+    // The start-here card among the three quicker ways in goes to the same section.
     await page.evaluate(() => window.scrollTo(0, 0))
     await page.locator('.live-alt-cards').getByRole('link', { name: 'Try the virtual demo' }).click()
     await expect(page).toHaveURL(/\/#virtual$/)

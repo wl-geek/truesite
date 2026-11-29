@@ -3,12 +3,14 @@ import { virtualDemoPathFor } from '../router'
 import { AboutSection } from './AboutSection'
 import { Link } from './Link'
 import { DEMO_YOUTUBE_URL } from './links'
-import { goToSection, SECTIONS } from './TopBar'
+import { KIND_COLOURS } from '../scene/palette'
+import { isNavId, type NavId } from './navSections'
 import { CODE_HEIGHT_M, compass, SITE_VIEWPOINTS, STAND_OFF_M } from './siteViewpoints'
+import { goToSection } from './TopBar'
 import { ViewpointPlan } from './ViewpointPlan'
 import './home.css'
 
-type SectionId = (typeof SECTIONS)[number]['id'] | 'demo'
+type SectionId = NavId | 'demo'
 
 /** In-page link: scroll to the section instead of leaving the page (new-tab clicks still work). */
 function jumpTo(id: SectionId) {
@@ -20,13 +22,14 @@ function jumpTo(id: SectionId) {
 }
 
 /**
- * Start page, one page: hero, How it works, Live AR on the real site (the product), the virtual site (for anyone
- * without a printer or a site), About. The nav links scroll between these; the tools open from buttons inside them.
+ * Start page, one page: hero, the demo video, then one section per nav item, in the nav's order (navSections.ts):
+ * How it works, Live AR on the real site (the product), the 3D model with the other ways in without a site, the
+ * virtual demo, Checks, About. The nav's marker follows the reader through them; the tools open from buttons inside.
  */
 export function HomePage() {
   useEffect(() => { // /#about and friends: land on that section
     const id = window.location.hash.slice(1)
-    if (SECTIONS.some((s) => s.id === id) || id === 'demo') goToSection(id as SectionId)
+    if (isNavId(id) || id === 'demo') goToSection(id)
   }, [])
   return (
     <main className="home">
@@ -195,12 +198,38 @@ export function HomePage() {
               </div>
             </details>
           </div>
+        </div>
+      </section>
 
-          <div className="live-alt-head">
-            <h3 className="live-alt-title">No site? Three quicker ways in</h3>
-            <p className="home-sub">Only the desk sheet needs a print, and just one Letter page.</p>
+      <section id="model" className="home-section" aria-labelledby="model-title">
+        <div className="home-wrap">
+          <div className="home-section-head">
+            <div>
+              <p className="home-kicker">3D model · virtual demo · desk sheet</p>
+              <h2 id="model-title">No site? Three quicker ways in</h2>
+              <p className="home-sub">
+                Open the 3D model, step into the virtual demo, or put the building on your desk. Only the desk sheet
+                needs a print, and just one Letter page.
+              </p>
+            </div>
           </div>
           <ul className="home-cards live-alt-cards">
+            <li className="home-card way-model">
+              <ModelVisual />
+              <div className="way-model-copy">
+                <span className="home-card-tag home-card-tag-quiet">No print needed · any device</span>
+                <h3>The 3D model</h3>
+                <p>Orbit the BIM model, tap any element to see its data, and ask Gemini about it in plain language.</p>
+                <ul className="home-ticks">
+                  <li><Icon name="check" />Every element coloured by type: tap the colour key to hide or show a type</li>
+                  <li><Icon name="check" />A plan view from above, and X-ray to see through the frame</li>
+                  <li><Icon name="check" />Your last check's findings, pinned on the model</li>
+                </ul>
+                <div className="home-card-actions">
+                  <Link to="/model" className="btn btn-primary">Open the 3D model</Link>
+                </div>
+              </div>
+            </li>
             <li className="home-card home-card-feature">
               <span className="home-card-tag">Start here · no print, no site</span>
               <Icon name="screen" />
@@ -220,21 +249,11 @@ export function HomePage() {
                 <a className="btn" href="/sheets/site-D1.pdf" download><Icon name="download" />Download the desk sheet</a>
               </div>
             </li>
-            <li className="home-card">
-              <span className="home-card-tag home-card-tag-quiet">No print needed · any device</span>
-              <Icon name="cube" />
-              <h3>The 3D model</h3>
-              <p>Orbit the BIM model, tap any element to see its data, and ask Gemini about it in plain language.</p>
-              <div className="home-card-actions">
-                <Link to="/model" className="btn btn-primary">Open the 3D model</Link>
-              </div>
-            </li>
           </ul>
-
         </div>
       </section>
 
-      <section id="virtual" className="home-section" aria-labelledby="virtual-title">
+      <section id="virtual" className="home-section home-band" aria-labelledby="virtual-title">
         <div className="home-wrap">
           <div className="home-section-head">
             <div>
@@ -288,6 +307,31 @@ export function HomePage() {
         </div>
       </section>
 
+      <section id="checks" className="home-section" aria-labelledby="checks-title">
+        <div className="home-wrap home-split">
+          <div className="home-split-copy">
+            <p className="home-kicker">Checks · a person decides</p>
+            <h2 id="checks-title">Review every check in one place</h2>
+            <p className="home-sub">
+              Every <strong className="nowrap">Check as-built</strong> you run from this browser lands in Checks, newest
+              first. Gemini flags what looks off; a person confirms each finding or dismisses it as a false alarm.
+            </p>
+            <ul className="home-points">
+              <li><Icon name="photo" /><span><strong>See what Gemini saw.</strong> The site photo with a box on each finding, next to the BIM design from the same spot.</span></li>
+              <li><Icon name="check" /><span><strong>Confirm or dismiss.</strong> Each finding shows how confident Gemini was and a severity set by fixed rules, never by the model. Then draft the issue straight from the finding.</span></li>
+              <li><Icon name="views" /><span><strong>Compare two viewpoints.</strong> Checked from two spots? Each finding shows what the other viewpoint saw. When they agree, the finding is surer; when they disagree, take a closer look.</span></li>
+              <li><Icon name="list" /><span><strong>Keep the audit trail.</strong> Each check records when it arrived, the model, fingerprints of the exact images Gemini was sent, and every decision.</span></li>
+            </ul>
+            <div className="home-split-cta">
+              <Link to="/checks" className="btn btn-primary btn-lg">Open Checks</Link>
+              <span>Empty until you run a check: the virtual demo above is the quickest way to run one.</span>
+            </div>
+            <p className="home-fineprint">Checks are kept for 30 days and show only in the browser that ran them.</p>
+          </div>
+          <ChecksVisual />
+        </div>
+      </section>
+
       <AboutSection />
 
       <footer className="home-footer">
@@ -338,7 +382,83 @@ function HeroVisual() {
   )
 }
 
-type IconName = 'check' | 'down' | 'arrow' | 'qr' | 'cube' | 'scan' | 'download' | 'photo' | 'desk' | 'phone' | 'play' | 'screen'
+/** The colour key of the 3D model, in the model's own colours (scene/palette). */
+const COLOUR_KEY = [
+  ['column', 'Columns'], ['beam', 'Beams'], ['truss', 'Trusses'], ['purlin', 'Purlins'], ['brace', 'Bracing'], ['rebar', 'Rebar'],
+] as const satisfies readonly (readonly [keyof typeof KIND_COLOURS, string])[]
+
+const hex = (colour: number) => `#${colour.toString(16).padStart(6, '0')}`
+
+/** The model render as the 3D model shows it: its colour key, and the card a tapped element opens. */
+function ModelVisual() {
+  return (
+    <figure className="way-model-visual">
+      <div className="way-model-frame">
+        <picture>
+          <source srcSet="/hero-site.webp" type="image/webp" />
+          <img src="/hero-site.jpg" width="1200" height="1000" loading="lazy"
+            alt="The 3D model of the demo building, seen from above one corner." />
+        </picture>
+        <span className="model-chip" aria-hidden="true">
+          <span className="model-chip-kind"><i style={{ background: hex(KIND_COLOURS.column) }} />Reinforced concrete column</span>
+          <strong>RC column B1</strong>
+          <span>450 × 450 mm · Concrete C30/37</span>
+        </span>
+      </div>
+      <ul className="model-key" aria-label="Colour key">
+        {COLOUR_KEY.map(([kind, label]) => <li key={kind}><i style={{ background: hex(KIND_COLOURS[kind]) }} />{label}</li>)}
+      </ul>
+      <figcaption>The demo building in the 3D model. Tap an element there for a card like this one.</figcaption>
+    </figure>
+  )
+}
+
+/** Confidence as the Checks page shows it, without a number: this picture is not a result. */
+function Confidence({ band }: { band: 'high' | 'medium' }) {
+  return (
+    <span className={`conf conf-${band}`}>
+      <span className="conf-bars"><i /><i /><i /></span>
+      <span>Confidence <span className="conf-band">{band === 'high' ? 'High' : 'Medium'}</span></span>
+    </span>
+  )
+}
+
+/**
+ * One check as the Checks page shows it, drawn with the page's own badges: a finding a second viewpoint agreed with,
+ * confirmed, and one the viewpoints disagreed on, dismissed. A picture only: nothing in it can be tapped, and the
+ * caption says the findings are illustrative.
+ */
+function ChecksVisual() {
+  return (
+    <figure className="home-checks-visual">
+      <div className="cp" aria-hidden="true">
+        <div className="cp-head">
+          <span className="cp-where"><span className="cp-eyebrow">Virtual demo</span><strong>P2 · Under the slab</strong></span>
+          <span className="cp-pill">✓ Reviewed</span>
+        </div>
+        <div className="cp-card">
+          <span className="cp-title"><span className="mark-dot">1</span><strong>Edge protection east</strong></span>
+          <span className="cp-status">Missing</span>
+          <span className="cp-badges"><span className="badge badge-high">High severity</span><Confidence band="high" /></span>
+          <span className="finding-risk"><span className="finding-src">Why it matters:</span> Fall hazard: keep people away from this edge until the guardrail is back.</span>
+          <span className="cp-views cp-views-agree"><strong>Confirmed from P4.</strong> P4 sees it as missing too. Two viewpoints agree.</span>
+          <span className="cp-decision cp-decision-confirmed">✓ Confirmed by you</span>
+        </div>
+        <div className="cp-card cp-card-dismissed">
+          <span className="cp-title"><span className="mark-dot">2</span><strong>RC column C1</strong></span>
+          <span className="cp-status">Misplaced, about 30 cm left</span>
+          <span className="cp-badges"><span className="badge badge-high">High severity</span><Confidence band="medium" /></span>
+          <span className="cp-views cp-views-differ"><strong>Viewpoints disagree.</strong> P1 sees it as built. Take a closer look on site before you decide.</span>
+          <span className="cp-decision cp-decision-dismissed">Dismissed as a false alarm</span>
+        </div>
+        <div className="cp-audit"><strong>Audit trail</strong>Received · Model · Photo and design fingerprints · Decisions</div>
+      </div>
+      <figcaption>One check in Checks, after a person's review. The findings are illustrative.</figcaption>
+    </figure>
+  )
+}
+
+type IconName = 'check' | 'down' | 'arrow' | 'qr' | 'cube' | 'scan' | 'download' | 'photo' | 'desk' | 'phone' | 'play' | 'screen' | 'views' | 'list'
 
 const ICONS: Record<IconName, string> = {
   check: 'M20 6 9 17l-5-5',
@@ -353,6 +473,8 @@ const ICONS: Record<IconName, string> = {
   phone: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
   play: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM10 8.5v7l6-3.5z',
   screen: 'M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 20h8M12 16v4',
+  views: 'M4 5h6v14H4zM14 5h6v14h-6z',
+  list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
 }
 
 function Icon({ name }: { name: IconName }) {
