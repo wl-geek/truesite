@@ -37,7 +37,7 @@ export function HomePage() {
         <div className="home-wrap home-hero-grid">
           <div className="home-hero-copy">
             <p className="home-eyebrow">AR × BIM × AI for construction</p>
-            <h1 id="home-title">See the design where you build. Check the build against it.</h1>
+            <h1 id="home-title"><span>See the design where you build.</span>{' '}<span>Check the build against it.</span></h1>
             <p className="home-lede">
               Scan a QR code and the BIM model appears on site at true scale, through your phone's camera. Tap{' '}
               <strong>Check as-built</strong> and Gemini compares what is built with the design, pins the differences and
@@ -222,7 +222,7 @@ export function HomePage() {
                 <p>Orbit the BIM model, tap any element to see its data, and ask Gemini about it in plain language.</p>
                 <ul className="home-ticks">
                   <li><Icon name="check" />Every element coloured by type: tap the colour key to hide or show a type</li>
-                  <li><Icon name="check" />A plan view from above, and X-ray to see through the frame</li>
+                  <li><Icon name="check" /><span>A plan view from above, and <span className="nowrap">X-ray</span> to see through the frame</span></li>
                   <li><Icon name="check" />Your last check's findings, pinned on the model</li>
                 </ul>
                 <div className="home-card-actions">
