@@ -105,8 +105,21 @@ test.describe('Checks page', () => {
     const progress = page.locator('.checks-progress')
     await expect(state).toHaveText('To review')
     await expect(progress).toHaveText('0 of 1 reviewed')
+    // While the decision is on its way, the button that was tapped says so at full strength; only the other one waits, faded.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
+    const reviewCall = /\/api\/runs\/[A-Za-z0-9_-]+\/review\/\d+$/
+    await page.route(reviewCall, async (route) => { await held; await route.continue() })
     await card.getByRole('button', { name: 'Confirm finding' }).click()
+    const saving = card.getByRole('button', { name: 'Saving…' })
+    await expect(saving).toHaveAttribute('aria-busy', 'true')
+    expect(await saving.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+    const waiting = card.getByRole('button', { name: 'Dismiss as false alarm' })
+    await expect(waiting).toBeDisabled()
+    expect(await waiting.evaluate((el) => getComputedStyle(el).opacity)).toBe('0.5')
+    release()
     await expect(card.getByRole('status')).toHaveText(/^✓Confirmed by you · \d\d:\d\d$/)
+    await page.unroute(reviewCall)
     await expect(state).toHaveText('Confirmed')
     await expect(progress).toHaveText('✓ All 1 reviewed')
     expect((await stored())['1'].decision).toBe('confirmed')

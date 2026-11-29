@@ -589,6 +589,10 @@ export function FindingCard({ f, element, photoUrl, aspect, selected, onSelect, 
   const kind = element ? typeLabel(element) : f.ifc_class.replace(/^Ifc/, '')
   const classes = ['fcard', `fcard-${f.severity ?? f.status}`, selected ? 'fcard-selected' : '', review ? `fcard-${review.decision}` : ''].filter(Boolean)
   const state = !flagged ? null : review ? DECIDED[review.decision] : TO_REVIEW
+  // The decision being saved: its button says so at full strength, instead of both going grey after a tap.
+  const [asked, setAsked] = useState<ReviewDecision | null>(null)
+  const saving = busy ? asked : null
+  const decide = (d: ReviewDecision) => { setAsked(d); onDecide(d) }
   return (
     <li className={classes.join(' ')} id={`finding-${f.mark}`}>
       <button type="button" className="fcard-main" onClick={onSelect} aria-pressed={selected}>
@@ -630,8 +634,12 @@ export function FindingCard({ f, element, photoUrl, aspect, selected, onSelect, 
             </>
           ) : (
             <>
-              <button type="button" className="btn btn-primary" onClick={() => onDecide('confirmed')} disabled={busy}>Confirm finding</button>
-              <button type="button" className="btn" onClick={() => onDecide('dismissed')} disabled={busy}>Dismiss as false alarm</button>
+              <button type="button" className="btn btn-primary" onClick={() => decide('confirmed')} disabled={busy} aria-busy={saving === 'confirmed'}>
+                {saving === 'confirmed' ? 'Saving…' : 'Confirm finding'}
+              </button>
+              <button type="button" className="btn" onClick={() => decide('dismissed')} disabled={busy} aria-busy={saving === 'dismissed'}>
+                {saving === 'dismissed' ? 'Saving…' : 'Dismiss as false alarm'}
+              </button>
             </>
           )}
           {onDraft && review?.decision !== 'dismissed' && (
