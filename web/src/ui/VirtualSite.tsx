@@ -626,15 +626,17 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
               Site clutter
             </label>
             {touch && (
-              <button type="button" className="vs-tool" aria-pressed={motionOn} onClick={() => void toggleMotion()} disabled={status !== 'ready'}>
+              <label className={`vs-switch${status !== 'ready' ? ' vs-switch-off' : ''}`} title={`Turn your ${handheld} to look around`}>
+                <input type="checkbox" role="switch" checked={motionOn} onChange={() => void toggleMotion()} disabled={status !== 'ready'} />
+                <span className="vs-switch-track" aria-hidden="true"><span className="vs-switch-knob" /></span>
                 Turn with device
-              </button>
+              </label>
             )}
             {outcome && !resultsOpen && (
               <button type="button" className="vs-tool" onClick={() => setResultsOpen(true)}>Show results</button>
             )}
           </div>
-          <button type="button" className="vs-check" onClick={() => void check()} disabled={status !== 'ready' || checking}>
+          <button type="button" className="vs-check" onClick={() => void check()} disabled={status !== 'ready' || checking} aria-busy={checking}>
             {checking ? 'Gemini is checking…' : 'Check as-built'}
           </button>
         </div>

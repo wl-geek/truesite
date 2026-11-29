@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { BUG } from '../support/bugs'
 import { enterVirtualSite, expectClean, expect, FEATURED, PLANTED_TOTAL, recordCheckUploads, runVirtualCheck, stubGeminiFindsPlanted, test, VIEWPOINTS } from '../support/fixtures'
 
@@ -12,6 +12,28 @@ async function drag(page: Page, from: [number, number], to: [number, number]): P
   await page.mouse.down()
   await page.mouse.move(box.x + box.width * to[0], box.y + box.height * to[1], { steps: 8 })
   await page.mouse.up()
+}
+
+/** Answer the motion-access prompt as a phone would (headless Chromium has the iOS-style prompt and refuses it). */
+async function motionAccess(page: Page, answer: 'granted' | 'denied'): Promise<void> {
+  await page.addInitScript((a) => {
+    (window.DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }).requestPermission = async () => a
+  }, answer)
+}
+
+/** How a toolbar switch is drawn: its track colour, where the knob sits, and the label's strength and background. */
+function switchLook(input: Locator): Promise<{ track: string; knobX: number; opacity: string; background: string; color: string }> {
+  return input.evaluate((el) => {
+    const label = el.closest('label')!
+    const track = label.querySelector('.vs-switch-track')!
+    const knob = label.querySelector('.vs-switch-knob')!
+    const st = getComputedStyle(label)
+    return {
+      track: getComputedStyle(track).backgroundColor,
+      knobX: Math.round(knob.getBoundingClientRect().left - track.getBoundingClientRect().left),
+      opacity: st.opacity, background: st.backgroundColor, color: st.color,
+    }
+  })
 }
 
 test.describe('virtual demo', () => {
@@ -360,11 +382,66 @@ test.describe('virtual demo', () => {
     await expect(page.getByRole('note')).toBeHidden() // the canvas took the drag
   })
 
-  test('on a tablet the coach offers Turn with device @handheld', async ({ page, isMobile }) => {
+  test('Turn with device is a switch like its neighbours: on looks on, never disabled @handheld', async ({ page, isMobile, log }) => {
     test.skip(!isMobile, 'touch devices only')
+    await motionAccess(page, 'granted')
     await enterVirtualSite(page, 'P1')
     await expect(page.getByRole('note')).toContainText(/drag, or tap Turn with device and turn your (phone|iPad|iPhone)\./)
-    await expect(page.getByRole('button', { name: 'Turn with device' })).toHaveAttribute('aria-pressed', 'false')
+    const tools = page.getByRole('toolbar', { name: 'View' })
+    await expect(tools.getByRole('switch')).toHaveCount(3) // BIM overlay, Site clutter, Turn with device: one kind of control
+    const turn = tools.getByRole('switch', { name: 'Turn with device' })
+    const overlay = tools.getByRole('switch', { name: 'BIM overlay' })
+    await expect(turn).toBeEnabled()
+    await expect(turn).not.toBeChecked()
+    const off = await switchLook(turn)
+    expect(off.opacity).toBe('1') // off, but not disabled
+
+    await turn.tap()
+    await expect(turn).toBeChecked()
+    await expect(page.getByRole('note')).toBeHidden() // turning it on puts the coach away
+    // On: the knob to the right on the orange track, exactly as the BIM overlay switch (on from the start) shows it.
+    await expect.poll(() => switchLook(turn)).toEqual(await switchLook(overlay))
+    const on = await switchLook(turn)
+    expect(on.track).toBe('rgb(255, 106, 19)')
+    expect(on.track).not.toBe(off.track)
+    expect(on.knobX).toBeGreaterThan(off.knobX)
+    expect(on.opacity).toBe('1')
+    // The tap leaves no hover behind: on a touch screen that grey used to make the control look switched off.
+    expect(on.background).toBe('rgba(0, 0, 0, 0)')
+
+    // What disabled does look like, for comparison: Site clutter while a check runs.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
+    await page.route('**/api/check', async (route) => { await held; await route.continue() })
+    await page.getByRole('button', { name: 'Check as-built' }).click()
+    const clutter = tools.getByRole('switch', { name: 'Site clutter' })
+    await expect(clutter).toBeDisabled()
+    expect((await switchLook(clutter)).opacity).toBe('0.5')
+    await expect(turn).toBeEnabled()
+    expect((await switchLook(turn)).opacity).toBe('1')
+    // Checking: the button is busy, at full strength, not faded.
+    const busy = page.getByRole('button', { name: 'Gemini is checking…' })
+    await expect(busy).toHaveAttribute('aria-busy', 'true')
+    expect(await busy.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+    release()
+    await expect(page.getByRole('heading', { name: 'As-built check · P1' })).toBeVisible({ timeout: 60_000 })
+
+    await page.getByRole('button', { name: 'Hide results' }).click()
+    await turn.tap()
+    await expect(turn).not.toBeChecked()
+    await expect.poll(() => switchLook(turn)).toEqual(off)
+    expectClean(log)
+  })
+
+  test('Turn with device stays off when motion access is refused, and says to drag instead @handheld', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'touch devices only')
+    await motionAccess(page, 'denied')
+    await enterVirtualSite(page, 'P1')
+    const turn = page.getByRole('switch', { name: 'Turn with device' })
+    await turn.tap()
+    await expect(page.getByText('Motion access was not allowed: drag to look around instead.')).toBeVisible()
+    await expect(turn).not.toBeChecked()
+    await expect(turn).toBeEnabled()
   })
 
   test('ten visits in one tab keep WebGL alive: each exit releases its contexts', async ({ page }) => {

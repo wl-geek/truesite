@@ -12,17 +12,20 @@
   gap: 8px; pointer-events: none;
 }
 .vs-top > * { pointer-events: auto; }
-.vs-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 10px; background: rgba(11, 31, 51, 0.82); color: var(--white); font-size: 14px; font-weight: 600; }
+.vs-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 12px; border-radius: 10px; background: rgba(11, 31, 51, 0.82); color: var(--white); font-size: 14px; font-weight: 600; }
 .vs-chip-tag { padding: 2px 7px; border-radius: 6px; background: var(--orange); color: var(--ink); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
 .vs-btn {
   display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
   min-height: 44px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 10px; background: rgba(11, 31, 51, 0.72);
   color: var(--white); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 0.18s;
 }
-.vs-btn:hover:not(:disabled) { background: rgba(11, 31, 51, 0.9); }
 .vs-btn:disabled { opacity: 0.5; cursor: default; }
 .vs-btn-light { border-color: var(--line); background: var(--white); color: var(--steel); }
-.vs-btn-light:hover:not(:disabled) { background: #eef3f8; }
+/* Hover is for pointers only: on a touch screen it sticks to the last thing tapped. */
+@media (hover: hover) {
+  .vs-btn:hover:not(:disabled) { background: rgba(11, 31, 51, 0.9); }
+  .vs-btn-light:hover:not(:disabled) { background: #eef3f8; }
+}
 
 .vs-status { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); margin: 0; padding: 12px 16px; border-radius: 12px; background: rgba(255, 255, 255, 0.94); color: var(--ink); font-weight: 600; }
 .vs-status-error { color: var(--sev-high); }
@@ -45,7 +48,7 @@
 }
 .vs-hover strong { color: var(--white); font-size: 14px; }
 
-/* The controls: the view tools (BIM overlay switch, Turn with device, Show results) and Check as-built, in the free middle. */
+/* The controls: the view tools (three on/off switches, then Show results) and Check as-built, in the free middle. */
 .vs-bottom {
   position: absolute; left: var(--dock-l); right: var(--dock-r); bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 8px;
   padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); pointer-events: none;
@@ -58,23 +61,23 @@
   display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 5px; border: 1px solid var(--line); border-radius: 14px;
   background: var(--white); box-shadow: 0 8px 24px rgba(11, 31, 51, 0.18);
 }
+/* A plain action in the tools (Show results): outlined, so it reads as a button next to the switches. */
 .vs-tool {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent;
-  color: var(--steel); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--white);
+  color: var(--steel); font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer;
 }
-.vs-tool:hover:not(:disabled) { background: var(--paper); }
-.vs-tool[aria-pressed='true'] { background: var(--steel); color: var(--white); }
 .vs-tool:disabled { opacity: 0.5; cursor: default; }
-/* An on/off switch: a native checkbox with role="switch" (its label is its name), drawn as a track and a knob. */
+/* An on/off switch: a native checkbox with role="switch" (its label is its name), drawn as a track and a knob. Every
+   on/off setting in the tools is one of these, so on always looks the same: the knob to the right on an orange track.
+   Only a switch that can't be used right now (.vs-switch-off) is faded. */
 .vs-switch {
   position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 10px;
-  color: var(--steel); font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer;
+  color: var(--steel); font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-.vs-switch:hover { background: var(--paper); }
 .vs-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.vs-switch-track { position: relative; flex: none; width: 40px; height: 24px; border-radius: 999px; background: #b9c4cf; transition: background-color 0.18s; }
+.vs-switch-track { position: relative; flex: none; width: 40px; height: 24px; border-radius: 999px; background: #8292a4; transition: background-color 0.18s; }
 .vs-switch-knob { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--white); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.18s; }
-.vs-switch input:checked + .vs-switch-track { background: var(--orange); }
+.vs-switch input:checked + .vs-switch-track { background: var(--orange); box-shadow: inset 0 0 0 1.5px #c9500a; }
 .vs-switch input:checked + .vs-switch-track .vs-switch-knob { transform: translateX(16px); }
 .vs-switch input:focus-visible + .vs-switch-track { outline: 3px solid var(--steel); outline-offset: 2px; }
 .vs-switch-off { opacity: 0.5; cursor: default; }
@@ -82,8 +85,19 @@
   flex: 0 1 360px; min-width: min(280px, 100%); min-height: 56px; padding: 0 20px; border: 0; border-radius: 14px; background: var(--orange); color: var(--ink);
   font: inherit; font-size: 17px; font-weight: 800; cursor: pointer; box-shadow: 0 8px 24px rgba(11, 31, 51, 0.35); transition: background-color 0.18s;
 }
-.vs-check:hover:not(:disabled) { background: #ff7f33; }
-.vs-check:disabled { cursor: default; opacity: 0.85; }
+/* Not ready yet: faded. Busy with a check: full strength, with a turning ring, so it doesn't look switched off. */
+.vs-check:disabled { cursor: default; opacity: 0.5; }
+.vs-check[aria-busy='true'] { display: inline-flex; align-items: center; justify-content: center; gap: 10px; opacity: 1; cursor: progress; }
+.vs-check[aria-busy='true']::before {
+  content: ''; flex: none; width: 16px; height: 16px; border: 2.5px solid currentColor; border-top-color: transparent; border-radius: 50%;
+  animation: busy-spin 0.9s linear infinite;
+}
+.vs-check:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--white), 0 8px 24px rgba(11, 31, 51, 0.35); }
+@media (hover: hover) {
+  .vs-tool:hover:not(:disabled) { border-color: var(--steel); background: var(--paper); }
+  .vs-switch:not(.vs-switch-off):hover { background: var(--paper); }
+  .vs-check:hover:not(:disabled) { background: #ff7f33; }
+}
 
 /* Results: a bottom sheet on phones, docked on the left on wide screens. */
 .vs-results {
@@ -112,7 +126,10 @@
   }
   .vs > .element-panel { width: clamp(320px, 28vw, 380px); }
 }
-@media (prefers-reduced-motion: reduce) { .vs-btn, .vs-check, .vs-switch-track, .vs-switch-knob { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .vs-btn, .vs-check, .vs-switch-track, .vs-switch-knob { transition: none; }
+  .vs-check[aria-busy='true']::before { border-top-color: currentColor; animation: none; }
+}
 
 /* Results: the scorecard against the planted truth, and the photo next to the design render Gemini compared. */
 .vs-score { padding: 12px 14px; border-radius: 12px; background: var(--ink); color: var(--white); }
@@ -146,8 +163,8 @@
 @media (max-width: 480px) { .vs-chip-name { display: none; } }
 .vs-chip-note { padding: 2px 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.16); font-size: 12px; font-weight: 700; }
 .vs-spots { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(11, 31, 51, 0.82); }
-.vs-spot { display: grid; place-items: center; min-width: 40px; min-height: 34px; padding: 0 8px; border-radius: 8px; color: var(--white); font-size: 14px; font-weight: 700; text-decoration: none; transition: background-color 0.15s; }
-.vs-spot:hover { background: rgba(255, 255, 255, 0.16); }
+.vs-spot { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0 8px; border-radius: 8px; color: var(--white); font-size: 14px; font-weight: 700; text-decoration: none; transition: background-color 0.15s; }
+@media (hover: hover) { .vs-spot:not([aria-current='page']):hover { background: rgba(255, 255, 255, 0.16); } }
 .vs-spot[aria-current='page'] { background: var(--orange); color: var(--ink); }
 .vs-spot:focus-visible { outline: 3px solid var(--white); outline-offset: 1px; }
 
