@@ -164,3 +164,94 @@ describe('every stylesheet on phones (styles.css and ui/*.css)', () => {
     }
   })
 })
+
+/** Style rules with the at-rules they sit in, for checks that depend on the media query (parseRules flattens them). */
+function rulesWithMedia(source: string): { selector: string; body: string; at: string[] }[] {
+  const out: { selector: string; body: string; at: string[] }[] = []
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, '')
+  const at: string[] = []
+  let start = 0
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '{') {
+      const prelude = text.slice(start, i).trim()
+      if (prelude.startsWith('@')) at.push(prelude)
+      else {
+        const end = text.indexOf('}', i)
+        out.push({ selector: prelude, body: text.slice(i + 1, end), at: [...at] })
+        i = end
+      }
+      start = i + 1
+    } else if (text[i] === '}') {
+      at.pop()
+      start = i + 1
+    }
+  }
+  return out
+}
+
+describe('control states: on looks on, off looks off, disabled looks disabled', () => {
+  /** The start page's stylesheets are checked with the start page. */
+  const APP_CSS = UI_CSS.filter((f) => !['home.css', 'topbar.css', 'about.css'].includes(f))
+  const scoped = [css, ...APP_CSS.map((f) => read(`./ui/${f}`))].flatMap(rulesWithMedia)
+  const app = [css, ...APP_CSS.map((f) => read(`./ui/${f}`))].flatMap(parseRules)
+
+  it('keeps hover styles to devices that hover: on a touch screen a hover sticks to the last thing tapped', () => {
+    const sticky = scoped.filter((r) => r.selector.includes(':hover') && !r.at.some((a) => /\(hover: hover\)/.test(a)))
+    expect(sticky.map((r) => r.selector)).toEqual([])
+    expect(scoped.filter((r) => r.selector.includes(':hover')).length).toBeGreaterThan(10) // the parser does find them
+  })
+
+  it('never lets a hover repaint a toggle that is on', () => {
+    // The old Turn with device button: hover (paper) beat pressed (steel) and left white text on pale grey.
+    const hovers = scoped.filter((x) => x.selector.includes(':hover') && /background/.test(x.body))
+    for (const { selector } of hovers) {
+      const base = selector.replace(/:(hover|not|where).*$/, '')
+      const hasOnState = app.some((x) => x.selectors.some((y) => y.startsWith(base) && /\[aria-(pressed|current)/.test(y) && !y.includes(':hover')))
+      if (hasOnState) expect(selector, selector).toMatch(/:not\([^)]*\[aria-(pressed|current)/)
+    }
+    expect(hovers.map((r) => r.selector)).toEqual(expect.arrayContaining([".vt-btn:not([aria-pressed='true']):hover", ".vs-spot:not([aria-current='page']):hover"]))
+  })
+
+  it('fades only what cannot be used: a toggle that is off, hidden or set aside keeps its full strength', () => {
+    const faded = app.filter((r) => r.decls.some(([p, v]) => p === 'opacity' && Number(v) > 0 && Number(v) < 1)).flatMap((r) => r.selectors)
+    expect(faded.filter((s) => /aria-pressed|aria-current|aria-checked|:checked|dismissed/.test(s))).toEqual(['.fcard-dismissed .fcard-crop img']) // the photo crop, not a control
+    for (const s of ['.btn:disabled', '.chip:disabled', '.vs-btn:disabled', '.vs-tool:disabled', '.vs-check:disabled', '.vs-switch-off', '.seg button:disabled']) {
+      expect(Number(value(s, 'opacity', app)), s).toBeLessThanOrEqual(0.5)
+    }
+    // Working, not disabled: full strength.
+    for (const s of [".btn[aria-busy='true']", ".vs-check[aria-busy='true']"]) expect(value(s, 'opacity', app), s).toBe('1')
+  })
+
+  it('draws every on/off setting in the virtual demo as the same switch, with no pressed-button look left', () => {
+    expect(app.flatMap((r) => r.selectors).filter((s) => /\.vs-tool\[aria-pressed/.test(s))).toEqual([])
+    expect(value('.vs-switch input:checked + .vs-switch-track', 'background', app)).toBe('var(--orange)')
+  })
+
+  it('shows every pressed toggle button the same way: filled, with the orange bar', () => {
+    for (const s of [".btn[aria-pressed='true']", ".vt-btn[aria-pressed='true']"]) {
+      expect(value(s, 'background', app), s).toBe('var(--steel)')
+      expect(value(s, 'color', app), s).toBe('var(--white)')
+      expect(value(s, 'box-shadow', app), s).toBe('inset 0 -3px 0 var(--orange)')
+    }
+    expect(value(".live-actions .btn[aria-pressed='true']", 'background', app)).toBe('var(--steel)') // over .live-actions .btn
+  })
+
+  it('shows a hidden layer or type struck through on a dashed outline, in both chip groups', () => {
+    for (const s of [".chip[aria-pressed='false']", ".legend-btn[aria-pressed='false']"]) {
+      expect(value(s, 'text-decoration', app), s).toBe('line-through')
+      expect(value(s, 'border-style', app), s).toBe('dashed')
+      expect(value(s, 'opacity', app), s).toBeNull()
+    }
+  })
+
+  it('makes the small controls 44 px too', () => {
+    for (const s of ['.vs-spot', '.vs-switch', '.vs-tool', '.model-card-fold', '.hud-msg-close', '.ep-zoom', '.copy-issue', '.findings summary', '.ep-tech summary', '.legend-btn', '.seg button']) {
+      expect(tall(s), s).toBeGreaterThanOrEqual(44)
+    }
+  })
+
+  it('stills the busy rings when motion is reduced', () => {
+    const still = scoped.filter((r) => r.at.some((a) => a.includes('prefers-reduced-motion: reduce')) && /animation: none/.test(r.body)).map((r) => r.selector)
+    expect(still).toEqual(expect.arrayContaining([".btn[aria-busy='true']::before", ".vs-check[aria-busy='true']::before"]))
+  })
+})

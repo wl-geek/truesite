@@ -91,7 +91,7 @@ export function IssueDialog({ open, projectId, runId, mark, finding, element, on
             {error && <p className="status status-error" role="alert">{error}</p>}
             <div className="modal-actions">
               <button type="button" className="btn" onClick={onClose}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={saving || !draft.title.trim()}>{saving ? 'Saving…' : 'Save issue'}</button>
+              <button type="submit" className="btn btn-primary" disabled={saving || !draft.title.trim()} aria-busy={saving}>{saving ? 'Saving…' : 'Save issue'}</button>
             </div>
           </form>
         )}

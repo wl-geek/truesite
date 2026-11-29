@@ -661,7 +661,7 @@ export function LivePage({ projectId, anchorId }: LivePageProps) {
             {dev && <button type="button" className="btn" onClick={saveSample} disabled={!state?.tracking}>Save as sample</button>}
             {/* On a sheet that can't be checked, the button stays tappable and says why. */}
             <button type="button" className={`btn btn-accent${checkable.enabled ? '' : ' btn-unavailable'}`} aria-disabled={!checkable.enabled || undefined}
-              onClick={checkable.enabled ? check : showNote} disabled={checking || !state?.tracking}>
+              onClick={checkable.enabled ? check : showNote} disabled={checking || !state?.tracking} aria-busy={checking}>
               {checking ? 'Checking…' : 'Check as-built'}
             </button>
           </div>
@@ -753,11 +753,11 @@ export function LivePage({ projectId, anchorId }: LivePageProps) {
                 <div className="live-start-actions">
                   {walkFirst && walkButton('btn btn-primary')}
                   {xrOk && (
-                    <button type="button" className="btn btn-primary" onClick={() => void xrGuard(startArPlace)} disabled={xrStarting}>
+                    <button type="button" className="btn btn-primary" onClick={() => void xrGuard(startArPlace)} disabled={xrStarting} aria-busy={xrStarting}>
                       {xrStarting ? 'Starting AR…' : 'Start AR (place by code)'}
                     </button>
                   )}
-                  <button type="button" className={xrOk || walkFirst ? 'btn' : 'btn btn-primary'} onClick={start} disabled={starting}>
+                  <button type="button" className={xrOk || walkFirst ? 'btn' : 'btn btn-primary'} onClick={start} disabled={starting} aria-busy={starting}>
                     {starting ? 'Starting…' : cameraLabel}
                   </button>
                   {canWalk && !desk && !walkFirst && walkButton('btn btn-accent')}
