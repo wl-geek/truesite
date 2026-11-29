@@ -15,9 +15,11 @@
   position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border-radius: 10px;
   color: #c3d3e4; font-size: 14px; font-weight: 600; text-decoration: none; transition: color 0.18s, background-color 0.18s;
 }
-.tb-link:hover { color: var(--white); background: rgba(255, 255, 255, 0.07); }
 .tb-link[aria-current] { color: var(--white); }
-.tb-link[aria-current]::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 4px; height: 2px; border-radius: 2px; background: var(--orange); }
+/* The current marker: every link has the line, drawn in from the middle as the reader reaches its section and out as they leave. */
+.tb-link::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 4px; height: 3px; border-radius: 2px; background: var(--orange);
+  opacity: 0; transform: scaleX(0); transition: transform 0.22s ease, opacity 0.22s ease; }
+.tb-link[aria-current]::after { opacity: 1; transform: none; }
 .tb-icon { width: 18px; height: 18px; flex: none; opacity: 0.9; }
 
 .tb-right { position: relative; display: flex; align-items: center; gap: 8px; margin-left: auto; }
@@ -25,15 +27,23 @@
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--orange);
   color: var(--ink); font-size: 14px; font-weight: 800; text-decoration: none; transition: background-color 0.18s;
 }
-.tb-cta:hover { background: #ff7f33; }
 .tb-menu-btn { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--white); cursor: pointer; }
-.tb-menu-btn:hover { background: rgba(255, 255, 255, 0.08); }
 .tb-menu {
   position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; display: grid; gap: 2px; min-width: 220px; padding: 8px;
   border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; background: var(--ink); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
 }
 .tb-menu .tb-link { justify-content: flex-start; }
-.tb-menu .tb-link[aria-current]::after { left: 0; right: auto; top: 10px; bottom: 10px; width: 3px; height: auto; }
+.tb-menu .tb-link[aria-current] { background: rgba(255, 255, 255, 0.07); }
+.tb-menu .tb-link::after { left: 0; right: auto; top: 10px; bottom: 10px; width: 3px; height: auto; transform: scaleY(0); }
+.tb-menu .tb-link[aria-current]::after { transform: none; }
+/* Hover looks only where a pointer hovers: on a touch screen they stay on the last link tapped. */
+@media (hover: hover) {
+  .tb-link:hover { color: var(--white); background: rgba(255, 255, 255, 0.07); }
+  .tb-cta:hover { background: #ff7f33; }
+  .tb-menu-btn:hover { background: rgba(255, 255, 255, 0.08); }
+}
+.tb-cta:active { background: #ff7f33; }
+.tb-link:active, .tb-menu-btn:active { background: rgba(255, 255, 255, 0.1); }
 
 @media (min-width: 560px) { .brand-tag { display: block; } }
 @media (min-width: 980px) {
@@ -41,4 +51,4 @@
   .tb-menu-btn, .tb-menu { display: none; }
   .tb-right { margin-left: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .tb-link, .tb-cta { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tb-link, .tb-link::after, .tb-cta { transition: none; } }
