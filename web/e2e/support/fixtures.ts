@@ -138,14 +138,14 @@ export async function runVirtualCheck(page: Page, id: string): Promise<void> {
 const PLANTED: Record<string, { status: 'missing' | 'misplaced'; direction?: string; cm?: number; severity: 'high' | 'medium' | 'low' }> = {
   'RC column C2': { status: 'missing', severity: 'high' },
   'RC column B2': { status: 'misplaced', direction: 'left', cm: 60, severity: 'high' },
-  'RC column C1': { status: 'misplaced', direction: 'back', cm: 60, severity: 'high' },
-  'Beam C2-D2': { status: 'missing', severity: 'medium' },
   'Beam D1-D2': { status: 'missing', severity: 'medium' },
   'Truss T3 diagonal 6': { status: 'missing', severity: 'medium' },
   'Purlin P4 B-C': { status: 'missing', severity: 'low' },
   'Edge beam B3-C3': { status: 'missing', severity: 'medium' },
   'Edge protection east': { status: 'missing', severity: 'high' },
   'Purlin P6 C-D': { status: 'missing', severity: 'low' },
+  'Purlin P2 C-D': { status: 'missing', severity: 'low' },
+  'Brace roof north C-D (1)': { status: 'missing', severity: 'low' },
 }
 
 type WireFinding = {
