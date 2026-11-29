@@ -512,4 +512,27 @@ def checked(first_pass: Callable[[], dict], photo_jpeg: bytes, render_png: bytes
                                            ensure_ascii=False))
     notes.append("verify: timing " + json.dumps(timing, separators=(",", ":")))
     raw = out["result"] if isinstance(out["result"], dict) else {}
-    return {**out, "result": {**raw, "findings": [findings[m] for m in sorted(findings)]}}, usage, notes
+    final = [findings[m] for m in sorted(findings)]
+    summary = raw.get("summary")
+    if any(_status(findings[m]) != _status(raw_findings.get(m)) for m in findings):
+        summary = summary_after_second_look(final, {m: e.name for m, e in visible.items()})
+    return {**out, "result": {**raw, "findings": final, "summary": summary}}, usage, notes
+
+
+_SUMMARY_WORDS = {"missing": "is missing", "misplaced": "is out of place", "different_from_design": "differs from the design"}
+
+
+def summary_after_second_look(findings: list[dict], names: dict[int, str]) -> str:
+    """Gemini writes its summary at the first look. When a close-up changed any verdict, the summary is rebuilt here
+    from the final verdicts, so it never names a defect the findings no longer show, or leaves out one they do."""
+    flagged = [f"{names.get(f.get('mark'), '') or 'Mark ' + str(f.get('mark'))} {_SUMMARY_WORDS[_status(f)]}"
+               for f in findings if _status(f) in _SUMMARY_WORDS]
+    unsure = sum(1 for f in findings if _status(f) == "cannot_judge")
+    if not flagged and not unsure:
+        return "After a close-up second look, every element in view matches the design."
+    parts = ["After a close-up second look: " + "; ".join(flagged) + "." if flagged
+             else "After a close-up second look, nothing in view is flagged."]
+    if unsure:
+        parts.append(f"{unsure} element{'' if unsure == 1 else 's'} can't be judged from this photo.")
+    parts.append("The rest match the design.")
+    return " ".join(parts)

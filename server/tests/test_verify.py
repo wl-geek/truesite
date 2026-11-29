@@ -493,3 +493,34 @@ def test_the_column_and_two_looks_settings_come_from_the_environment(monkeypatch
     monkeypatch.setenv("VERIFY_TWO_LOOKS", "1")
     s = VerifySettings.from_env()
     assert (s.columns, s.two_looks) == (6, True)
+
+
+def test_when_a_close_up_changes_a_verdict_the_summary_follows_the_final_findings() -> None:
+    # 30 Nov, live P2: the first look's summary named a beam and the edge protection as missing after the close-ups had
+    # cleared them, so the summary contradicted the findings beside it.
+    first = [finding(1, "present_ok"), finding(2, "misplaced"), finding(3, "present_ok"), finding(4, "present_ok")]
+    client = Scripted(first, {2: verdict("present_ok"), 3: verdict("missing"), 4: verdict("present_ok")})
+    out, _usage, _notes = verify.checked(lambda: first_pass(client), JPEG, PNG, JPEG, CTX, client=client,
+                                         settings=VerifySettings(grace_ms=3000))
+    summary = out["result"]["summary"]
+    assert summary != "s"  # the first look's summary is gone
+    assert summary.startswith("After a close-up second look:")
+    assert "missing" in summary and "out of place" not in summary
+
+
+def test_when_the_close_ups_change_nothing_gemini_keeps_its_summary() -> None:
+    first = [finding(1, "present_ok"), finding(2, "misplaced"), finding(3, "present_ok"), finding(4, "present_ok")]
+    client = Scripted(first, {2: verdict("misplaced"), 3: verdict("present_ok"), 4: verdict("present_ok")})
+    out, _usage, _notes = verify.checked(lambda: first_pass(client), JPEG, PNG, JPEG, CTX, client=client,
+                                         settings=VerifySettings(grace_ms=3000))
+    assert out["result"]["summary"] == "s"
+
+
+def test_the_rebuilt_summary_names_each_flag_and_counts_what_cannot_be_judged() -> None:
+    findings = [{"mark": 1, "status": "missing"}, {"mark": 2, "status": "present_ok"}, {"mark": 3, "status": "cannot_judge"},
+                {"mark": 4, "status": "misplaced"}]
+    text = verify.summary_after_second_look(findings, {1: "RC column C2", 4: "Beam D1-D2"})
+    assert text == ("After a close-up second look: RC column C2 is missing; Beam D1-D2 is out of place. "
+                    "1 element can't be judged from this photo. The rest match the design.")
+    assert verify.summary_after_second_look([{"mark": 2, "status": "present_ok"}], {}) == (
+        "After a close-up second look, every element in view matches the design.")

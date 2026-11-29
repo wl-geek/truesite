@@ -92,6 +92,11 @@
   }
   .viewer-stage > .element-panel { width: clamp(300px, 30vw, 380px); }
 }
+/* A tablet in portrait: the element details take the docked results' place until closed (the virtual demo does the same). */
+@media (min-width: 900px) and (max-width: 1099px) {
+  .viewer-stage:has(> .element-panel) > .findings-panel { display: none; }
+  .viewer-stage > .element-panel { width: clamp(340px, 40vw, 420px); }
+}
 
 /* Hover label (mouse only). */
 .viewer-hover {

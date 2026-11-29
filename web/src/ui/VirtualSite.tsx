@@ -422,8 +422,9 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
       const panel = root.querySelector<HTMLElement>(':scope > .element-panel')
       const results = root.querySelector<HTMLElement>(':scope > .vs-results')
       const sheet = panel ?? results
-      const left = wide && results ? results.offsetWidth + 24 : 0
-      const right = wide && panel ? panel.offsetWidth + 24 : 0
+      // A panel hidden by the layout (a narrow wide screen shows one at a time) takes no room.
+      const left = wide && results && results.offsetWidth > 0 ? results.offsetWidth + 24 : 0
+      const right = wide && panel && panel.offsetWidth > 0 ? panel.offsetWidth + 24 : 0
       insetRef.current = { left, right, bottom: !wide && sheet ? sheet.offsetHeight : 0 }
       dirty.current = true
       setDocks((d) => (d.left === left && d.right === right ? d : { left, right }))

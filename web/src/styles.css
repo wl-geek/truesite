@@ -419,6 +419,7 @@ body {
 .conf { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; width: fit-content; max-width: 100%; padding: 2px 9px;
   border-radius: 999px; background: #e8eef5; color: var(--steel); font-size: 12px; font-weight: 600; line-height: 1.5; }
 .conf-band { font-weight: 800; }
+.conf > span:not(.conf-hint) { white-space: nowrap; } /* the bars and "Confidence High · 0.90" stay on one line */
 .conf-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
 .conf-bars i { display: block; width: 3px; border-radius: 1px; background: currentColor; opacity: 0.22; }
 .conf-bars i:nth-child(1) { height: 5px; }
@@ -509,6 +510,10 @@ body {
 .finding-main { flex: 1; display: flex; gap: 10px; align-items: center; text-align: left; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; font: inherit; color: inherit; cursor: pointer; }
 .finding-selected .finding-main { border-color: var(--orange); box-shadow: 0 0 0 2px rgba(255, 106, 19, 0.25); }
 .finding-text { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.finding-text { min-width: 0; }
+.finding-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.finding-head strong { min-width: 0; overflow-wrap: anywhere; }
+.finding-head .badge { flex: none; }
 .finding-why { color: var(--muted); font-size: 13px; }
 .finding-risk { margin-top: 2px; padding: 4px 8px; border-radius: 8px; background: #fff3e8; color: #6b2e06; font-size: 13px; }
 .finding-src { font-weight: 700; color: inherit; }
@@ -541,8 +546,9 @@ body {
 .ask-title { display: flex; align-items: center; gap: 6px; }
 .ask-title svg { flex: none; fill: #4f6bed; }
 .ask-sub { margin: -4px 0 8px; color: var(--muted); font-size: 13px; }
-.ask-form { display: flex; gap: 8px; }
-.ask-form input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); font: inherit; font-size: 16px; }
+.ask-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-form input { flex: 1 1 220px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); font: inherit; font-size: 16px; }
+.ask-form .btn { flex: 0 0 auto; }
 .ask-form input:disabled { background: var(--paper); color: var(--muted); }
 .ask-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; border: 1px solid var(--line); background: var(--white); border-radius: 999px; padding: 4px 12px; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
@@ -552,8 +558,9 @@ body {
 .ask-answer > p:first-child { margin-top: 0; }
 
 /* ---- issues ------------------------------------------------------------------------------- */
-.modal-backdrop { position: fixed; inset: 0; background: rgba(11, 31, 51, 0.55); display: grid; place-items: center; padding: 16px; z-index: 50; }
-.modal { width: min(560px, 100%); max-height: 90vh; overflow-y: auto; }
+/* Placed on the visible part of the page (ui/visibleViewport.ts), so the on-screen keyboard never hides a dialog. */
+.modal-backdrop { position: fixed; inset: var(--vv-top, 0px) 0 auto 0; height: var(--vv-h, 100dvh); background: rgba(11, 31, 51, 0.55); display: grid; place-items: center; padding: 16px; z-index: 50; overscroll-behavior: contain; }
+.modal { width: min(560px, 100%); max-height: calc(var(--vv-h, 100dvh) - 32px); overflow-y: auto; overscroll-behavior: contain; }
 .issue-form { display: grid; gap: 10px; }
 .issue-form label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
 .issue-form input, .issue-form textarea { font: inherit; font-size: 16px; font-weight: 400; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
@@ -611,7 +618,7 @@ body {
 .issue-language .note { font-weight: 400; }
 
 /* Site report dialog (ReportDialog.tsx). */
-.report-modal { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
+.report-modal { width: min(560px, calc(100vw - 32px)); max-height: calc(var(--vv-h, 100dvh) - 32px); overflow-y: auto; }
 .report { display: grid; gap: 12px; }
 .report p { margin: 0; }
 .report-section h3 { margin: 0 0 4px; font-size: 15px; }

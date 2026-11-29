@@ -10,31 +10,37 @@
 /* Band headings: more specific than `.about h3`, so the gap to their content holds. */
 .about .about-h3 { margin: 0 0 18px; font-size: 20px; line-height: 1.3; }
 
-/* AR × BIM × AI: three pillars */
-.about-pillars { display: grid; gap: 14px; margin: 0 0 56px; padding: 0; list-style: none; }
-.about-pillars li { padding: 22px 22px 24px; border-radius: 16px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); }
-.about .about-pillars h3 { margin-bottom: 8px; } /* two classes: the start page's own h3 rule comes later and would close the gap */
-.about-pillars p { margin: 0; font-size: 15.5px; line-height: 1.5; color: #c9d6e4; }
-.about-tag { display: inline-block; margin-bottom: 14px; padding: 4px 10px; border-radius: 8px; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; color: var(--ink); }
-.about-tag-ar { background: #ff8a4c; }
-.about-tag-bim { background: #8fbcea; }
-.about-tag-ai { background: #6fd3c1; }
-
-/* Why it matters: three numbers */
+/* From IFC to a decision: six steps */
 .about-band { margin: 0 0 56px; }
-.about-stats { display: grid; gap: 14px; margin: 0; }
-.about-stats p { display: grid; align-content: start; gap: 10px; margin: 0; padding: 22px 22px 24px; border-radius: 16px; background: rgba(255, 106, 19, 0.1); border: 1px solid rgba(255, 106, 19, 0.3); }
-.about-stats strong { color: #ffb27f; font-size: 36px; line-height: 1; letter-spacing: -0.02em; }
-.about-stats span { font-size: 15px; line-height: 1.45; color: #d5e1ec; }
-.about-source { margin: 14px 0 0; color: #9fb3c8; font-size: 13px; line-height: 1.5; }
-
-/* Works with your BIM: four steps */
 .about-flow { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: flow; }
 .about-flow li { position: relative; display: grid; align-content: start; gap: 6px; padding: 18px 20px 18px 56px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); counter-increment: flow; }
 .about-flow li::before { content: counter(flow); position: absolute; left: 18px; top: 18px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--orange); color: var(--ink); font-size: 14px; font-weight: 800; }
 .about-flow span { font-size: 15px; line-height: 1.45; color: #c9d6e4; }
 
-/* Google Cloud and the rules, side by side on wide screens */
+/* The four parts: a tag, a title, one measured number, then how it works */
+.about-parts { display: grid; gap: 14px; margin: 0 0 56px; }
+.about-part { display: grid; align-content: start; gap: 12px; padding: 24px 22px 24px; border-radius: 16px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); }
+.about .about-part h3 { margin: 0; font-size: 19px; }
+.about-tag { justify-self: start; display: inline-block; padding: 4px 10px; border-radius: 8px; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; color: var(--ink); }
+.about-tag-ar { background: #ff8a4c; }
+.about-tag-bim { background: #8fbcea; }
+.about-tag-ai { background: #6fd3c1; }
+.about-tag-site { background: #f2c94c; }
+.about-stat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; padding: 12px 14px; border-radius: 12px; background: rgba(255, 106, 19, 0.1); border: 1px solid rgba(255, 106, 19, 0.3); }
+.about-stat strong { color: #ffb27f; font-size: 28px; line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; }
+.about-stat span { flex: 1 1 14em; font-size: 14px; line-height: 1.45; color: #d5e1ec; }
+.about-part ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.about-part li { position: relative; padding-left: 18px; font-size: 15px; line-height: 1.5; color: #c9d6e4; }
+.about-part li::before { content: ''; position: absolute; left: 2px; top: 0.62em; width: 7px; height: 7px; border-radius: 2px; background: var(--orange); }
+
+/* How it stays honest: six rules */
+.about-rules { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.about-rules li { display: grid; align-content: start; gap: 6px; padding: 18px 20px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); border-top: 3px solid #6fd3c1; }
+.about-rules strong { font-size: 16px; }
+.about-rules span { font-size: 15px; line-height: 1.5; color: #c9d6e4; }
+.about-note { margin: 16px 0 0; max-width: 52em; color: #9fb3c8; font-size: 14px; line-height: 1.5; }
+
+/* Google Cloud and running it, side by side on wide screens */
 .about-pair { display: grid; gap: 14px; margin: 0 0 56px; }
 .about .about-panel h3 { margin-bottom: 16px; }
 .about-panel { padding: 24px 24px 26px; border-radius: 16px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); }
@@ -51,12 +57,19 @@
 .about-links { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
 
 @media (min-width: 760px) {
-  .about-pillars, .about-stats { grid-template-columns: repeat(3, 1fr); }
-  .about-flow { grid-template-columns: repeat(4, 1fr); gap: 20px; }
+  .about-parts { grid-template-columns: 1fr 1fr; gap: 18px; }
+  .about-rules { grid-template-columns: repeat(2, 1fr); }
+  .about-flow { grid-template-columns: repeat(3, 1fr); gap: 20px; }
   .about-flow li { padding: 54px 18px 20px; }
   .about-flow li::before { left: 18px; top: 18px; }
   /* A chevron centred in the gap between steps. */
-  .about-flow li:not(:last-child)::after { content: ''; position: absolute; right: -15px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border-top: 2px solid var(--orange); border-right: 2px solid var(--orange); transform: rotate(45deg); }
+  .about-flow li:not(:nth-child(3n))::after { content: ''; position: absolute; right: -15px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border-top: 2px solid var(--orange); border-right: 2px solid var(--orange); transform: rotate(45deg); }
   .about-pair { grid-template-columns: 1fr 1fr; }
   .about-people { grid-template-columns: repeat(2, max-content); column-gap: 40px; }
+}
+
+@media (min-width: 1100px) {
+  .about-flow { grid-template-columns: repeat(6, 1fr); gap: 18px; }
+  .about-flow li:not(:last-child)::after { content: ''; position: absolute; right: -14px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border-top: 2px solid var(--orange); border-right: 2px solid var(--orange); transform: rotate(45deg); }
+  .about-rules { grid-template-columns: repeat(3, 1fr); }
 }

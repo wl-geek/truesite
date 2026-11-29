@@ -27,7 +27,11 @@ function Row({ f, selected, onSelect, onDraftIssue, saved = false }: {
       <button type="button" className="finding-main" onClick={() => onSelect(f)} aria-pressed={selected}>
         <span className="mark-dot">{f.mark}</span>
         <span className="finding-text">
-          <strong>{f.name || f.ifc_class}</strong>
+          {/* The severity sits beside the name, so the finding's text keeps the card's width on a narrow panel. */}
+          <span className="finding-head">
+            <strong>{f.name || f.ifc_class}</strong>
+            {f.severity && <span className={`badge badge-${f.severity}`}>{severityLabel(f.severity)}</span>}
+          </span>
           <span>{statusText(f)}</span>
           {/* Can't judge has no confidence to show: below 0.5 the server hides the guess (spec 8). */}
           {f.status !== 'cannot_judge' && <ConfidenceBadge value={f.confidence} />}
@@ -35,7 +39,6 @@ function Row({ f, selected, onSelect, onDraftIssue, saved = false }: {
           {whyItMatters(f) && <span className="finding-risk"><span className="finding-src">Why it matters:</span> {whyItMatters(f)}</span>}
           {saved && <span className="finding-saved">✓ Issue saved</span>}
         </span>
-        {f.severity && <span className={`badge badge-${f.severity}`}>{severityLabel(f.severity)}</span>}
       </button>
       {onDraftIssue && f.severity && (
         <button type="button" className="btn btn-small" onClick={() => onDraftIssue(f)}>Draft issue</button>

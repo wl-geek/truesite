@@ -8,7 +8,7 @@ const NAV = [
   { id: 'virtual', label: 'Virtual demo', heading: 'Try the idea in a virtual demo' },
   { id: 'model', label: '3D model', heading: 'The whole building, in 3D', page: '/model' },
   { id: 'checks', label: 'Checks', heading: 'Review every check in one place', page: '/checks' },
-  { id: 'about', label: 'About', heading: 'AR × BIM × AI, where the work happens' },
+  { id: 'about', label: 'About', heading: 'How we built it' },
 ] as const
 /** The nav links that scroll to their section; the other two open their page. */
 const SECTIONS = NAV.filter((n) => !('page' in n))

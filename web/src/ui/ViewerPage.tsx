@@ -134,7 +134,7 @@ export function ViewerPage({ projectId = DEFAULT_PROJECT_ID }: { projectId?: str
     const measure = () => {
       const panel = stage.querySelector<HTMLElement>(':scope > .element-panel')
       const results = stage.querySelector<HTMLElement>(':scope > .findings-panel')
-      const edge = (el: HTMLElement | null) => (el ? el.offsetWidth + 24 : 0)
+      const edge = (el: HTMLElement | null) => (el && el.offsetWidth > 0 ? el.offsetWidth + 24 : 0) // hidden by the layout: no room
       const left = wide ? edge(results) : 0
       const right = wide ? edge(panel) : 0
       viewer.setInset({ left, right, bottom: !wide && panel ? panel.offsetHeight : 0 })
