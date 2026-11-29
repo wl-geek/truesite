@@ -78,9 +78,9 @@ export const VIEWPOINTS = [
  */
 export const FEATURED: Record<string, readonly string[]> = {
   P1: ['RC column C2', 'RC column B2'],
-  P2: ['RC column C1', 'Beam C2-D2', 'Beam D1-D2'],
+  P2: ['Beam D1-D2', 'Edge protection east'],
   P3: ['Truss T3 diagonal 6', 'Purlin P4 B-C', 'Edge beam B3-C3'],
-  P4: ['Edge protection east', 'Purlin P6 C-D'],
+  P4: ['Purlin P6 C-D', 'Purlin P2 C-D', 'Brace roof north C-D (1)'],
 }
 export const PLANTED_TOTAL = 10
 
@@ -117,11 +117,23 @@ export async function recordCheckUploads(page: Page): Promise<() => Promise<Uplo
   })
 }
 
-/** Open the virtual demo at a QR spot and wait until the site is built (the coach card shows). */
-export async function enterVirtualSite(page: Page, id: string): Promise<void> {
+/** The coach card's button: "Look up at the roof" where the spot's work is overhead (P3, P4), else "Start looking around". */
+export const COACH_START = /^(Start looking around|Look up at the roof)$/
+const LOOK_UP = 'Look up at the roof'
+
+/**
+ * Open the virtual demo at a QR spot and wait until the site is built (the coach card shows). At P3 and P4 the view
+ * opens level, on the code, with the planted defects overhead: unless `onTheCode`, this also taps Look up at the roof
+ * and waits for the turn, so the view is on the spot's work as it is at P1 and P2.
+ */
+export async function enterVirtualSite(page: Page, id: string, o: { onTheCode?: boolean } = {}): Promise<void> {
   await page.goto(`/samples?at=${id}`)
   await expect(page.getByRole('application', { name: new RegExp(`Virtual demo at ${id}`) })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Start looking around' })).toBeVisible({ timeout: 60_000 })
+  const start = page.getByRole('button', { name: COACH_START })
+  await expect(start).toBeVisible({ timeout: 60_000 })
+  if (o.onTheCode || (await start.textContent()) !== LOOK_UP) return
+  await start.click()
+  await page.waitForTimeout(900) // the eased turn (TURN_MS 550)
 }
 
 /** Tap Check as-built and wait for the results panel. */
@@ -138,14 +150,14 @@ export async function runVirtualCheck(page: Page, id: string): Promise<void> {
 const PLANTED: Record<string, { status: 'missing' | 'misplaced'; direction?: string; cm?: number; severity: 'high' | 'medium' | 'low' }> = {
   'RC column C2': { status: 'missing', severity: 'high' },
   'RC column B2': { status: 'misplaced', direction: 'left', cm: 60, severity: 'high' },
-  'RC column C1': { status: 'misplaced', direction: 'back', cm: 60, severity: 'high' },
-  'Beam C2-D2': { status: 'missing', severity: 'medium' },
   'Beam D1-D2': { status: 'missing', severity: 'medium' },
   'Truss T3 diagonal 6': { status: 'missing', severity: 'medium' },
   'Purlin P4 B-C': { status: 'missing', severity: 'low' },
   'Edge beam B3-C3': { status: 'missing', severity: 'medium' },
   'Edge protection east': { status: 'missing', severity: 'high' },
   'Purlin P6 C-D': { status: 'missing', severity: 'low' },
+  'Purlin P2 C-D': { status: 'missing', severity: 'low' },
+  'Brace roof north C-D (1)': { status: 'missing', severity: 'low' },
 }
 
 type WireFinding = {

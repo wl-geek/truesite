@@ -34,6 +34,49 @@ test.describe('3D model viewer', () => {
     expectClean(log)
   })
 
+  test('view tools and the colour key: on looks on, a hidden type is struck through but never faded @handheld', async ({ page, log }) => {
+    test.slow() // every toggle redraws the model: slow with software rendering at the iPad's 2x pixels, in parallel
+    await page.goto('/model')
+    const tools = page.getByRole('toolbar', { name: 'View' })
+    const look = (name: string | RegExp) => tools.getByRole('button', { name }).evaluate((el) => {
+      const st = getComputedStyle(el)
+      return { background: st.backgroundColor, color: st.color, opacity: st.opacity }
+    })
+    const xray = tools.getByRole('button', { name: 'X-ray' })
+    await expect(xray).toHaveAttribute('aria-pressed', 'false')
+    const off = await look('X-ray')
+    await xray.click()
+    await expect(xray).toHaveAttribute('aria-pressed', 'true')
+    await page.mouse.move(2, 2) // off the button: what is left is the on state, not a hover
+    expect(await look('X-ray')).toEqual({ background: 'rgb(28, 59, 94)', color: 'rgb(255, 255, 255)', opacity: '1' })
+    expect((await look('X-ray')).background).not.toBe(off.background)
+    // A toggle keeps its name; aria-pressed says whether it is on.
+    const plan = tools.getByRole('button', { name: 'Show plan' })
+    await plan.click()
+    await expect(plan).toHaveAttribute('aria-pressed', 'true')
+    await page.mouse.move(2, 2)
+    expect(await look('Show plan')).toEqual(await look('X-ray')) // every tool that is on looks the same
+    await plan.click()
+    await expect(plan).toHaveAttribute('aria-pressed', 'false')
+    await xray.click()
+
+    const unfold = page.getByRole('button', { name: 'Show the model card' }) // phones start with the card folded
+    if (await unfold.isVisible()) await unfold.click()
+    const beam = page.getByRole('list', { name: 'Colour key' }).getByRole('button', { name: /^Beam/ })
+    await expect(beam).toHaveAttribute('aria-pressed', 'true')
+    await beam.click()
+    await expect(beam).toHaveAttribute('aria-pressed', 'false')
+    await expect(beam).toBeEnabled()
+    const hidden = await beam.evaluate((el) => {
+      const st = getComputedStyle(el)
+      return { opacity: st.opacity, line: st.textDecorationLine, border: st.borderTopStyle }
+    })
+    expect(hidden).toEqual({ opacity: '1', line: 'line-through', border: 'dashed' })
+    await beam.click()
+    await expect(beam).toHaveAttribute('aria-pressed', 'true')
+    expectClean(log)
+  })
+
   test('the top bar opens the 3D model from any page and marks it as the current page @handheld', async ({ page, log }) => {
     await page.goto('/')
     const bar = page.locator('.tb-nav')

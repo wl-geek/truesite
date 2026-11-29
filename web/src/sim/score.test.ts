@@ -78,7 +78,7 @@ describe('planted defects the check did not cover (audit C-24)', () => {
     expect(s.notChecked.map((d) => d.element)).toEqual(['A', 'C'])
     const text = notCheckedText(s)
     expect(text.heading).toBe('Not checked in this view (2)')
-    expect(text.note).toBe(`Out of view, or not among the ${MAX_MARKS} elements marked for the check. Turn, or step in at another QR spot, to check them.`)
+    expect(text.note).toBe(`Out of view, over 18 m away, or not among the ${MAX_MARKS} elements marked for the check. Turn, or step in at another QR spot, to check them.`)
     expect(`${text.heading} ${text.note}`).not.toMatch(/elsewhere|out of this view/i)
   })
 })

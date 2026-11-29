@@ -7,7 +7,7 @@
 .model-card-top { display: flex; align-items: center; gap: 8px; }
 .model-card-title { margin: 0 0 0 6px; color: var(--ink); font-size: 16px; font-weight: 800; line-height: 1.25; }
 .model-card-fold {
-  flex: none; margin-left: auto; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 10px;
+  flex: none; margin-left: auto; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px;
   background: var(--white); color: var(--steel); font-size: 18px; line-height: 1; cursor: pointer;
 }
 .model-card-meta { margin: 2px 0 0 6px; color: var(--muted); font-size: 13px; }
@@ -17,8 +17,15 @@
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line);
   border-radius: 999px; background: var(--white); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer;
 }
-.legend-btn:hover { border-color: var(--steel); }
-.legend-btn[aria-pressed='false'] { opacity: 0.45; text-decoration: line-through; }
+/* Shown: its colour swatch, solid. Hidden: an empty swatch and the name struck through, at full strength: a hidden
+   type's chip still works, so it must not look switched off (the layer chips in live AR read the same way). */
+.legend-btn[aria-pressed='true'] { border-color: #8fa3b8; }
+.legend-btn[aria-pressed='false'] { border-style: dashed; border-color: #8fa3b8; background: var(--paper); color: var(--muted); text-decoration: line-through; }
+.legend-btn[aria-pressed='false'] .swatch { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--muted); }
+@media (hover: hover) {
+  .legend-btn:hover { border-color: var(--steel); }
+  .model-card-fold:hover { background: var(--paper); }
+}
 .legend-n { color: var(--muted); font-size: 12px; }
 .swatch { flex: none; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
 /* The element panel sits in the stage, so the findings list under it stays free (audit C-06); on phones its sheet
@@ -60,8 +67,9 @@
   white-space: nowrap; cursor: pointer;
 }
 .vt-btn svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.vt-btn:hover { background: var(--paper); }
-.vt-btn[aria-pressed='true'] { background: var(--steel); color: var(--white); }
+/* A view tool that is on: filled, with the orange bar every pressed toggle has (.btn[aria-pressed] in styles.css). */
+.vt-btn[aria-pressed='true'] { background: var(--steel); color: var(--white); box-shadow: inset 0 -3px 0 var(--orange); }
+@media (hover: hover) { .vt-btn:not([aria-pressed='true']):hover { background: var(--paper); } }
 /* A narrow free middle: icons only (the text stays the accessible name, the title says what each does). */
 .viewer-tight .vt-btn { padding: 0; width: 44px; font-size: 0; gap: 0; }
 @media (min-width: 720px) {

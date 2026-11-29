@@ -2,6 +2,7 @@
 // so the design reads as standing on the same floor as the person. Without it nothing ties the model to the real
 // ground and a building 2.5 m behind the code looks as if it floats in front of the camera.
 // On a wall sheet it also marks the floor point below the code and the spot to stand on (STAND_BACK_M in front).
+// Life size only: a desk sheet's 1:100 model stands on the printed page, which is all the ground it needs.
 // Everything lives on EDGE_LAYER, so it never reaches the ID buffer, the design render or a tap on the model.
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, ShaderMaterial } from 'three'
 import type { Anchor } from '../api/types'
@@ -15,33 +16,31 @@ const GRID_COLOUR = 0x18b4ff
 const MARK_COLOUR = 0xff6a13
 
 export type GridPlan = {
-  /** Grid lines every this many model metres: 1 at life size, 5 on a desk sheet (5 cm squares at 1:100). */
+  /** Grid lines every this many metres. */
   stepM: number
   /** [minX, minY, maxX, maxY] in IFC metres, on whole steps. */
   extent: [number, number, number, number]
-  /** Floor point below a wall code and the standing spot in front of it; null on a desk sheet (the code lies flat). */
+  /** Floor point below a wall code and the standing spot in front of it; null when the code lies flat. */
   marks: { base: [number, number]; stand: [number, number] } | null
 }
 
 /** The grid for one anchor: around the building's footprint `box` ([minX, minY, maxX, maxY]) and the viewer's spot. */
-export function planGrid(anchor: Pick<Anchor, 'position_m' | 'normal' | 'scale'>, box: readonly [number, number, number, number]): GridPlan {
-  const desk = anchor.scale < 1
-  const stepM = desk ? 5 : 1
+export function planGrid(anchor: Pick<Anchor, 'position_m' | 'normal'>, box: readonly [number, number, number, number]): GridPlan {
+  const stepM = 1
   const [nx, ny, nz] = anchor.normal
   const wall = Math.abs(nz) < 0.5
   const base: [number, number] = [anchor.position_m[0], anchor.position_m[1]]
   const len = Math.hypot(nx, ny) || 1
   const stand: [number, number] = [base[0] + (nx / len) * STAND_BACK_M, base[1] + (ny / len) * STAND_BACK_M]
-  const margin = desk ? stepM : MARGIN_M
-  const around = desk ? 0 : MARGIN_M // room to step back and turn around on the grid
-  const xs = [box[0] - margin, box[2] + margin, base[0] - around, base[0] + around]
-  const ys = [box[1] - margin, box[3] + margin, base[1] - around, base[1] + around]
+  // Around the building, and room to step back and turn around on the grid.
+  const xs = [box[0] - MARGIN_M, box[2] + MARGIN_M, base[0] - MARGIN_M, base[0] + MARGIN_M]
+  const ys = [box[1] - MARGIN_M, box[3] + MARGIN_M, base[1] - MARGIN_M, base[1] + MARGIN_M]
   const down = (v: number) => Math.floor(v / stepM) * stepM
   const up = (v: number) => Math.ceil(v / stepM) * stepM
   return {
     stepM,
     extent: [down(Math.min(...xs)), down(Math.min(...ys)), up(Math.max(...xs)), up(Math.max(...ys))],
-    marks: wall && !desk ? { base, stand } : null,
+    marks: wall ? { base, stand } : null,
   }
 }
 
@@ -110,14 +109,11 @@ function flat(xy: number[], z: number, material: ShaderMaterial, order: number):
 }
 
 /** The grid as a child for ifcRoot (IFC metres, z up). `dispose()` frees its geometry and materials. */
-export function makeGroundGrid(plan: GridPlan, scale = 1): Group & { dispose(): void } {
+export function makeGroundGrid(plan: GridPlan): Group & { dispose(): void } {
   const group = new Group() as Group & { dispose(): void }
   group.name = 'ground-grid'
-  const desk = scale < 1
-  // Fading is in real metres from the camera: 6-16 m at life size; a desk sheet's grid is all within arm's reach.
-  const [from, to] = desk ? [1e6, 2e6] : [6, 16]
-  // Line widths in model metres: 1.5 and 4 cm on the ground; 1.5 and 3 mm on a 1:100 desk sheet.
-  const [thin, bold] = desk ? [0.15, 0.3] : [0.015, 0.04]
+  const [from, to] = [6, 16] // fades out between these distances from the camera (metres)
+  const [thin, bold] = [0.015, 0.04] // line widths: 1.5 and 4 cm on the ground
   const [minor, major] = gridSegments(plan)
   const parts = [flat(strips(minor, thin), 0, paint(GRID_COLOUR, 0.55, from, to), 1), flat(strips(major, bold), 0, paint(GRID_COLOUR, 0.9, from, to), 2)]
   if (plan.marks) {
@@ -130,7 +126,7 @@ export function makeGroundGrid(plan: GridPlan, scale = 1): Group & { dispose(): 
   return group
 }
 
-/** `?grid=0` turns the ground grid off. */
-export function gridWanted(search: string): boolean {
-  return new URLSearchParams(search).get('grid') !== '0'
+/** The grid is drawn at life size, unless `?grid=0` turns it off; never on a desk sheet (a scale model). */
+export function gridWanted(search: string, scale: number): boolean {
+  return scale >= 1 && new URLSearchParams(search).get('grid') !== '0'
 }

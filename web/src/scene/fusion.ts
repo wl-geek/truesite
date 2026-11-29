@@ -18,11 +18,15 @@ import { C_FROM_DEVICE } from './motion'
 /** Camera position smoothing (metres): firm at rest, where a centimetre shows on near elements, looser when walking. */
 export const FUSION_POSITION_PARAMS: OneEuroParams = { minCutoff: 0.3, beta: 1.5, dCutoff: 1 }
 /**
- * The same for a desk sheet (a 1:100 model read from 30-50 cm). The camera is three to four times closer, so its
- * position is known three to four times better in metres, and a centimetre of lag shows three to four times larger on
- * screen: the life-size setting made the model trail the camera by about a second there.
+ * The same for a desk sheet (a 1:100 model read from 30-50 cm, walked round with the device in the hand). The code
+ * fills a fifth of the frame there, so each reading places the camera to a fraction of a millimetre, and the whole
+ * model sits within 25 cm of the code: reading noise moves it by under a pixel, while 0.1 s of smoothing lag at hand
+ * speed (20 cm/s) is 2 cm on the page, 60 px on screen. So: next to no smoothing, and the position is carried forward
+ * to the frame being drawn (DESK_LEAD_S).
  */
-export const DESK_POSITION_PARAMS: OneEuroParams = { minCutoff: 1, beta: 5, dCutoff: 1 }
+export const DESK_POSITION_PARAMS: OneEuroParams = { minCutoff: 8, beta: 30, dCutoff: 1 }
+/** A desk sheet's camera position runs ahead of its last reading by up to this long (the reading's age on screen). */
+export const DESK_LEAD_S = 0.1
 const QUALITY_WEIGHT: Record<Quality, number> = { good: 1, fair: 0.25, poor: 0.05 }
 
 export type FusionOptions = {
@@ -38,7 +42,15 @@ export type FusionOptions = {
   staleMs?: number
   /** Camera position smoothing (FUSION_POSITION_PARAMS; DESK_POSITION_PARAMS for a desk sheet). */
   position?: OneEuroParams
+  /**
+   * Carry the camera position forward at its measured speed from the last detection to the frame being drawn, by at
+   * most this long (s). 0: the position stays where the last detection put it (life size, where nobody walks).
+   */
+  leadMaxS?: number
 }
+
+/** Smoothing of the camera's speed for `leadMaxS` (Hz): slow enough that reading noise doesn't push the model about. */
+const SPEED_CUTOFF_HZ = 3
 
 export class PoseFusion {
   private samples: { t: number; D: Mat3 }[] = []
@@ -48,12 +60,14 @@ export class PoseFusion {
   private jump: { q: Quat; n: number } | null = null
   private resets: number[] = []
   private p: Vec3 | null = null
+  private tp = 0
+  private v: Vec3 = [0, 0, 0]
   private readonly pf: OneEuroVector
   private readonly o: Required<FusionOptions>
   private outliers = 0
 
   constructor(opts: FusionOptions = {}) {
-    this.o = { memoryS: 30, outlierDeg: 6, jumpFrames: 8, historyMs: 1000, staleMs: 500, position: FUSION_POSITION_PARAMS, ...opts }
+    this.o = { memoryS: 30, outlierDeg: 6, jumpFrames: 8, historyMs: 1000, staleMs: 500, position: FUSION_POSITION_PARAMS, leadMaxS: 0, ...opts }
     this.pf = new OneEuroVector(this.o.position)
   }
 
@@ -83,8 +97,31 @@ export class PoseFusion {
     const DC = mat3Mul(D, C_FROM_DEVICE)
     const w = (QUALITY_WEIGHT[quality] * (provisional ? 0.02 : 1)) / Math.max(distanceM, 0.5) ** 2
     this.updateOrientation(quatFromRotation(mat3Mul(DC, pose.R)), w, distanceM, tMs)
-    this.p = this.pf.filter(mat3MulVec(DC, pose.t).map((v) => -v), tMs / 1000) as Vec3
+    this.updatePosition(DC, pose.t, tMs)
     return true
+  }
+
+  /**
+   * Feed only where the camera is, from a detection that must not touch the code's orientation (the device was
+   * turning: overlay.ts feedsFusion). Walking round a desk sheet turns the device the whole way, and the model has to
+   * stay on the page meanwhile. False before the first full detection, or when there is no sensor sample for it.
+   */
+  addPosition(pose: Pose, tMs: number): boolean {
+    const D = this.orientationAt(tMs)
+    if (!D || !this.q) return false
+    this.updatePosition(mat3Mul(D, C_FROM_DEVICE), pose.t, tMs)
+    return true
+  }
+
+  private updatePosition(DC: Mat3, t: Vec3, tMs: number): void {
+    const before = this.p
+    const dt = (tMs - this.tp) / 1000
+    this.p = this.pf.filter(mat3MulVec(DC, t).map((v) => -v), tMs / 1000) as Vec3
+    if (before && dt > 0 && dt < 0.5) {
+      const a = 1 / (1 + 1 / (2 * Math.PI * SPEED_CUTOFF_HZ * dt))
+      this.v = this.v.map((v, i) => v + a * ((this.p![i] - before[i]) / dt - v)) as Vec3
+    } else if (dt >= 0.5 || !before) this.v = [0, 0, 0]
+    this.tp = tMs
   }
 
   /**
@@ -95,7 +132,9 @@ export class PoseFusion {
     const D = D_ ?? this.orientationAt(tMs)
     if (!D || !this.q || !this.p) return null
     const CDt = mat3Mul(C_FROM_DEVICE, transpose3(D))
-    return { R: mat3Mul(CDt, rotationFromQuat(this.q)), t: mat3MulVec(CDt, this.p).map((v) => -v) as Vec3 }
+    const lead = Math.min(this.o.leadMaxS, Math.max(0, (tMs - this.tp) / 1000))
+    const p = lead > 0 ? (this.p.map((x, i) => x + this.v[i] * lead) as Vec3) : this.p
+    return { R: mat3Mul(CDt, rotationFromQuat(this.q)), t: mat3MulVec(CDt, p).map((v) => -v) as Vec3 }
   }
 
   /** False after repeated re-anchoring (the sensors and the code keep disagreeing): use the QR pose alone. */
@@ -107,6 +146,7 @@ export class PoseFusion {
   reset(): void {
     this.q = null
     this.p = null
+    this.v = [0, 0, 0]
     this.weight = 0
     this.jump = null
     this.pf.reset()

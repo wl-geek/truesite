@@ -306,9 +306,72 @@ body {
   color: var(--ink);
 }
 
+/* States, the same on every page: a control that can't be used is faded; one that is working keeps its strength and
+   shows a turning ring; a toggle that is on (aria-pressed) is filled, with an orange bar. Hover is for pointers only:
+   on a touch screen it sticks to the last thing tapped. :where() keeps these as easy to override as .btn itself. */
 .btn:disabled {
   cursor: default;
   opacity: 0.5;
+}
+
+.btn[aria-busy='true'] {
+  cursor: progress;
+  opacity: 1;
+}
+
+.btn[aria-busy='true']::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: busy-spin 0.9s linear infinite;
+}
+
+@keyframes busy-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.btn[aria-pressed='true'] {
+  border-color: var(--steel);
+  background: var(--steel);
+  color: var(--white);
+  box-shadow: inset 0 -3px 0 var(--orange);
+}
+
+.btn-accent:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--white);
+}
+
+@media (hover: hover) {
+  .btn:where(:hover:not(:disabled, [aria-disabled='true'], [aria-pressed='true'])) {
+    background: #eef3f8;
+  }
+
+  .btn-primary:where(:hover:not(:disabled, [aria-disabled='true'])) {
+    background: #24496f;
+  }
+
+  .btn-accent:where(:hover:not(:disabled, [aria-disabled='true'])) {
+    background: #ff7f33;
+  }
+
+  .icon-btn:hover {
+    background: #e3eaf2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn[aria-busy='true']::before {
+    border-top-color: currentColor;
+    animation: none;
+  }
 }
 
 .icon-btn {
@@ -395,8 +458,8 @@ body {
 .hud-msg p { margin: 0; flex: 1; padding: 8px 0; }
 .hud-msg a { color: var(--white); font-weight: 700; text-decoration: underline; }
 .hud-msg-warn { background: rgba(178, 60, 6, 0.9); }
-.hud-msg-close { flex: none; width: 36px; height: 36px; margin: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--white); cursor: pointer; }
-.hud-msg-close:hover { background: rgba(255, 255, 255, 0.15); }
+.hud-msg-close { flex: none; width: 44px; height: 44px; margin: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--white); cursor: pointer; }
+@media (hover: hover) { .hud-msg-close:hover { background: rgba(255, 255, 255, 0.15); } }
 /* The start panel scrolls when it is taller than the view, so the camera error's way out and Start camera stay reachable. */
 .live-start { position: absolute; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); bottom: 24px; max-width: 520px; margin: 0 auto;
   max-height: calc(100% - 32px); overflow-y: auto; }
@@ -424,7 +487,12 @@ body {
 /* One compact row: Setup and View at their own width, Check as-built grows; on a narrow phone with Results too it wraps. */
 .live-actions .btn { flex: 0 0 auto; min-width: 0; min-height: 44px; padding: 0 16px; background: rgba(255, 255, 255, 0.94); }
 .live-actions .btn-accent { flex: 1 1 160px; max-width: 360px; background: var(--orange); }
-/* Unavailable here (it says why on a tap): a solid muted fill, not see-through, so the model can't show through the label. */
+/* View is a toggle: filled while its panel is open. */
+.live-actions .btn[aria-pressed='true'] { background: var(--steel); }
+/* Over the camera a faded button lets the picture through its label, so the off states are solid here. Can't be used
+   yet (no code in view): grey. Unavailable on this sheet (it says why on a tap): a muted orange. Checking: full orange. */
+.live-actions .btn:disabled { opacity: 1; border-color: #c3ccd6; background: #e9edf2; color: #566577; }
+.live-actions .btn-accent[aria-busy='true'] { border-color: var(--orange); background: var(--orange); color: var(--ink); }
 .live-actions .btn-unavailable { background: #f7caa9; color: var(--ink); }
 .results-sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 78%; overflow-y: auto; background: var(--paper); border-radius: 14px 14px 0 0;
   padding: 12px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); display: grid; gap: 12px; }
@@ -434,7 +502,7 @@ body {
 .findings-panel h3 { font-size: 14px; margin: 12px 0 4px; color: var(--muted); }
 .findings ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .findings details { margin-top: 8px; }
-.findings summary { min-height: 24px; padding: 4px 0; cursor: pointer; color: var(--muted); font-size: 14px; }
+.findings summary { min-height: 44px; align-content: center; padding: 4px 0; cursor: pointer; color: var(--muted); font-size: 14px; }
 .findings.greyed { opacity: 0.55; }
 .finding { display: flex; gap: 6px; align-items: center; }
 .finding-plain { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
@@ -475,8 +543,11 @@ body {
 .ask-sub { margin: -4px 0 8px; color: var(--muted); font-size: 13px; }
 .ask-form { display: flex; gap: 8px; }
 .ask-form input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); font: inherit; font-size: 16px; }
+.ask-form input:disabled { background: var(--paper); color: var(--muted); }
 .ask-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.chip { display: inline-flex; align-items: center; min-height: 44px; border: 1px solid var(--line); background: var(--white); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; border: 1px solid var(--line); background: var(--white); border-radius: 999px; padding: 4px 12px; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.chip:disabled { opacity: 0.5; cursor: default; }
+@media (hover: hover) { .chip:hover:not(:disabled) { border-color: var(--steel); } }
 .ask-answer { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
 .ask-answer > p:first-child { margin-top: 0; }
 
@@ -518,9 +589,13 @@ body {
 .xr-ring-fg { stroke: var(--orange); stroke-linecap: round; transition: stroke-dasharray 0.2s; }
 .model-controls { display: grid; gap: 8px; background: rgba(255, 255, 255, 0.92); border-radius: var(--radius); padding: 10px 12px; width: min(420px, 92vw); font-size: 14px; color: var(--ink); }
 .model-controls label { display: grid; gap: 2px; }
-.model-controls input[type='range'] { width: 100%; }
+.model-controls input[type='range'] { width: 100%; min-height: 44px; margin: 0; }
 .layer-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip-on { background: var(--ink); color: var(--white); border-color: var(--ink); }
+/* Show/hide chips (the layers here, the colour key in the 3D model): shown is a solid chip with a tick or its colour
+   swatch; hidden is struck through on a dashed outline, at full strength, because a hidden layer's chip still works. */
+.chip[aria-pressed='true'] { border-color: #8fa3b8; font-weight: 600; }
+.chip[aria-pressed='true']::before { content: ''; width: 5px; height: 9px; margin: 0 2px 2px 2px; border: solid var(--q-good); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.chip[aria-pressed='false'] { border-style: dashed; border-color: #8fa3b8; background: var(--paper); color: var(--muted); text-decoration: line-through; }
 .live-controls { position: absolute; left: 0; right: 0; bottom: 132px; display: flex; justify-content: center; } /* above two rows of live actions */
 .live-controls .model-controls { max-height: calc(100dvh - 132px - 72px); overflow-y: auto; }
 /* A phone held landscape is too short for the panel above the buttons: it goes to the right and scrolls. */

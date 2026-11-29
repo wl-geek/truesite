@@ -11,19 +11,35 @@ export type Viewpoint = {
   look: [number, number]
   /** What this view shows, in a few words. */
   shows: string
-  /** The virtual demo opens looking this far up (degrees), so the defects planted at this spot are in view. */
-  startPitchDeg: number
+  /** Looking this far up (degrees) from the standing spot puts the defects planted at this spot in view. */
+  workPitchDeg: number
 }
 
 export const STAND_OFF_M = 1.5
 export const CODE_HEIGHT_M = 1.4
 
 export const SITE_VIEWPOINTS: readonly Viewpoint[] = [
-  { id: 'P1', name: 'South approach', stand: [9, -4], look: [0, 1], shows: 'The concrete storey from the south', startPitchDeg: 14 },
-  { id: 'P2', name: 'Under the slab', stand: [3, 3], look: [1, 0], shows: 'Concrete columns and the open bay\'s beams', startPitchDeg: 8 },
-  { id: 'P3', name: 'Under the open bay', stand: [15, 9], look: [-1, 0], shows: 'The trusses and purlins overhead', startPitchDeg: 50 },
-  { id: 'P4', name: 'East gable', stand: [22, 6], look: [-1, 0], shows: 'The east edge and the roof over the open bay', startPitchDeg: 34 },
+  { id: 'P1', name: 'South approach', stand: [9, -4], look: [0, 1], shows: 'The concrete storey from the south', workPitchDeg: 14 },
+  { id: 'P2', name: 'Under the slab', stand: [3, 3], look: [1, 0], shows: 'Concrete columns and the open bay\'s beams', workPitchDeg: 8 },
+  { id: 'P3', name: 'Under the open bay', stand: [15, 9], look: [-1, 0], shows: 'The trusses and purlins overhead', workPitchDeg: 50 },
+  { id: 'P4', name: 'East gable', stand: [22, 6], look: [-1, 0], shows: 'The east edge and the roof over the open bay', workPitchDeg: 34 },
 ]
+
+/** Work further up than this (degrees) is overhead: the code at eye level is out of the picture when you look at it. */
+const OVERHEAD_DEG = 20
+
+/** The spot's planted defects are overhead (P3, P4): the virtual demo opens on the code and offers to look up. */
+export function workIsOverhead(v: Viewpoint): boolean {
+  return v.workPitchDeg > OVERHEAD_DEG
+}
+
+/**
+ * How far up the virtual demo looks when it opens (degrees). You have just scanned the code, so it is in front of
+ * you: the view opens on the work only where that keeps the code in the picture, and level on the code elsewhere.
+ */
+export function openPitchDeg(v: Viewpoint): number {
+  return workIsOverhead(v) ? 0 : v.workPitchDeg
+}
 
 /**
  * The other QR spots, the most useful second viewpoint first: the one that sees most of the same elements

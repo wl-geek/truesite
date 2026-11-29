@@ -1,6 +1,6 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { BUG } from '../support/bugs'
-import { enterVirtualSite, expectClean, expect, FEATURED, PLANTED_TOTAL, recordCheckUploads, runVirtualCheck, stubGeminiFindsPlanted, test, VIEWPOINTS } from '../support/fixtures'
+import { COACH_START, enterVirtualSite, expectClean, expect, FEATURED, PLANTED_TOTAL, recordCheckUploads, runVirtualCheck, stubGeminiFindsPlanted, test, VIEWPOINTS } from '../support/fixtures'
 
 /** The 3D view's pixels (an element screenshot also shows what lies over it, so the coach card is masked). */
 const canvasShot = (page: Page) => page.locator('canvas.vs-canvas').screenshot({ mask: [page.locator('.vs-coach')] })
@@ -14,11 +14,33 @@ async function drag(page: Page, from: [number, number], to: [number, number]): P
   await page.mouse.up()
 }
 
+/** Answer the motion-access prompt as a phone would (headless Chromium has the iOS-style prompt and refuses it). */
+async function motionAccess(page: Page, answer: 'granted' | 'denied'): Promise<void> {
+  await page.addInitScript((a) => {
+    (window.DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }).requestPermission = async () => a
+  }, answer)
+}
+
+/** How a toolbar switch is drawn: its track colour, where the knob sits, and the label's strength and background. */
+function switchLook(input: Locator): Promise<{ track: string; knobX: number; opacity: string; background: string; color: string }> {
+  return input.evaluate((el) => {
+    const label = el.closest('label')!
+    const track = label.querySelector('.vs-switch-track')!
+    const knob = label.querySelector('.vs-switch-knob')!
+    const st = getComputedStyle(label)
+    return {
+      track: getComputedStyle(track).backgroundColor,
+      knobX: Math.round(knob.getBoundingClientRect().left - track.getBoundingClientRect().left),
+      opacity: st.opacity, background: st.backgroundColor, color: st.color,
+    }
+  })
+}
+
 test.describe('virtual demo', () => {
   for (const v of VIEWPOINTS) {
     test(`${v.id}: intro, look around, the BIM overlay switch, Check as-built with the offline stand-in`, async ({ page, log }) => {
       const uploads = await recordCheckUploads(page)
-      await enterVirtualSite(page, v.id)
+      await enterVirtualSite(page, v.id, { onTheCode: true })
       await expect(page).toHaveTitle('Virtual demo · TrueSite')
       await expect(page.locator('.vs-chip')).toHaveText(`Virtual demo${v.id} · ${v.name}`)
       const coach = page.getByRole('note')
@@ -26,6 +48,12 @@ test.describe('virtual demo', () => {
       await expect(coach).toContainText('drag, or use the arrow keys.')
       await expect(page.locator('canvas.vs-canvas')).toBeFocused() // arrow keys work straight away
 
+      // Where the work is overhead (P3, P4) the view opens on the code: the coach's button looks up at it first.
+      const lookUp = page.getByRole('button', { name: 'Look up at the roof' })
+      if (await lookUp.count()) {
+        await lookUp.click()
+        await page.waitForTimeout(900) // the eased turn
+      }
       // Turn on the spot: the first key puts the coach away, the next ones turn the view.
       await page.keyboard.press('ArrowLeft')
       await expect(coach).toBeHidden()
@@ -152,7 +180,27 @@ test.describe('virtual demo', () => {
     expectClean(log)
   })
 
-  test('every planted defect in the opening view gets a numbered mark on a tablet and a phone @handheld', async ({ page, log }, testInfo) => {
+  test('P3 opens level, on the code; Look up at the roof turns to the planted defects overhead @handheld', async ({ page, log }) => {
+    const marksOf = async () => {
+      const answer = page.waitForResponse((r) => r.url().endsWith('/api/check'))
+      await runVirtualCheck(page, 'P3')
+      return ((await (await answer).json()).result.findings as { name: string }[]).map((f) => f.name)
+    }
+    await enterVirtualSite(page, 'P3', { onTheCode: true })
+    await expect(page.locator('.vs-coach')).toContainText('a few defects are planted in the roof above you')
+    await expect(page.getByRole('button', { name: 'Start looking around' })).toHaveCount(0)
+    const level = await marksOf() // straight from the opening view: the roof is out of the picture
+    expect(level.filter((name) => (FEATURED.P3 as readonly string[]).includes(name)).length).toBeLessThan(FEATURED.P3.length)
+
+    await enterVirtualSite(page, 'P3', { onTheCode: true })
+    await page.getByRole('button', { name: 'Look up at the roof' }).click()
+    await expect(page.locator('.vs-coach')).toBeHidden()
+    await page.waitForTimeout(900) // the eased turn
+    expect(await marksOf()).toEqual(expect.arrayContaining([...FEATURED.P3]))
+    expectClean(log)
+  })
+
+  test('every planted defect in the view of the work gets a numbered mark on a tablet and a phone @handheld', async ({ page, log }, testInfo) => {
     test.skip(testInfo.project.name === 'desktop-chrome', 'the P1-P4 tests above check this on a laptop')
     const uploads = await recordCheckUploads(page)
     for (const v of VIEWPOINTS) {
@@ -360,11 +408,84 @@ test.describe('virtual demo', () => {
     await expect(page.getByRole('note')).toBeHidden() // the canvas took the drag
   })
 
-  test('on a tablet the coach offers Turn with device @handheld', async ({ page, isMobile }) => {
+  test('on small screens the intro note is never under the controls: Start looking around takes the tap @handheld', async ({ page }) => {
+    // A phone held sideways, an upright phone with the browser's bars showing, and a small phone.
+    for (const [width, height] of [[844, 390], [390, 664], [320, 568]]) {
+      await page.setViewportSize({ width, height })
+      await enterVirtualSite(page, 'P1')
+      const start = page.getByRole('button', { name: 'Start looking around' })
+      const box = (await start.boundingBox())!
+      // Whatever is drawn on top at the button's corners is the button itself, not Check as-built or the view tools.
+      for (const [x, y] of [[box.x + 4, box.y + 4], [box.x + box.width - 4, box.y + box.height - 4]]) {
+        expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.textContent, [x, y]), `${width}x${height}`).toBe('Start looking around')
+      }
+      expect(box.y + box.height, `${width}x${height}: inside the view`).toBeLessThanOrEqual(height)
+      await start.click()
+      await expect(page.getByRole('note')).toBeHidden()
+      await expect(page.getByRole('button', { name: 'Check as-built' })).toBeEnabled()
+    }
+  })
+
+  test('Turn with device is a switch like its neighbours: on looks on, never disabled @handheld', async ({ page, isMobile, log }) => {
     test.skip(!isMobile, 'touch devices only')
+    await motionAccess(page, 'granted')
     await enterVirtualSite(page, 'P1')
-    await expect(page.getByRole('note')).toContainText(/drag, or tap Turn with device and turn your (phone|iPad|iPhone)\./)
-    await expect(page.getByRole('button', { name: 'Turn with device' })).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByRole('note')).toContainText(/drag, or switch on Turn with device and turn your (phone|iPad|iPhone)\./)
+    const tools = page.getByRole('toolbar', { name: 'View' })
+    await expect(tools.getByRole('switch')).toHaveCount(3) // BIM overlay, Site clutter, Turn with device: one kind of control
+    const turn = tools.getByRole('switch', { name: 'Turn with device' })
+    const overlay = tools.getByRole('switch', { name: 'BIM overlay' })
+    await expect(turn).toBeEnabled()
+    await expect(turn).not.toBeChecked()
+    const off = await switchLook(turn)
+    expect(off.opacity).toBe('1') // off, but not disabled
+
+    await turn.tap()
+    await expect(turn).toBeChecked()
+    await expect(page.getByRole('note')).toBeHidden() // turning it on puts the coach away
+    // On: the knob to the right on the orange track, exactly as the BIM overlay switch (on from the start) shows it.
+    await expect.poll(() => switchLook(turn)).toEqual(await switchLook(overlay))
+    const on = await switchLook(turn)
+    expect(on.track).toBe('rgb(255, 106, 19)')
+    expect(on.track).not.toBe(off.track)
+    expect(on.knobX).toBeGreaterThan(off.knobX)
+    expect(on.opacity).toBe('1')
+    // The tap leaves no hover behind: on a touch screen that grey used to make the control look switched off.
+    expect(on.background).toBe('rgba(0, 0, 0, 0)')
+
+    // What disabled does look like, for comparison: Site clutter while a check runs.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
+    await page.route('**/api/check', async (route) => { await held; await route.continue() })
+    await page.getByRole('button', { name: 'Check as-built' }).click()
+    const clutter = tools.getByRole('switch', { name: 'Site clutter' })
+    await expect(clutter).toBeDisabled()
+    expect((await switchLook(clutter)).opacity).toBe('0.5')
+    await expect(turn).toBeEnabled()
+    expect((await switchLook(turn)).opacity).toBe('1')
+    // Checking: the button is busy, at full strength, not faded.
+    const busy = page.getByRole('button', { name: 'Gemini is checking…' })
+    await expect(busy).toHaveAttribute('aria-busy', 'true')
+    expect(await busy.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+    release()
+    await expect(page.getByRole('heading', { name: 'As-built check · P1' })).toBeVisible({ timeout: 60_000 })
+
+    await page.getByRole('button', { name: 'Hide results' }).click()
+    await turn.tap()
+    await expect(turn).not.toBeChecked()
+    await expect.poll(() => switchLook(turn)).toEqual(off)
+    expectClean(log)
+  })
+
+  test('Turn with device stays off when motion access is refused, and says to drag instead @handheld', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'touch devices only')
+    await motionAccess(page, 'denied')
+    await enterVirtualSite(page, 'P1')
+    const turn = page.getByRole('switch', { name: 'Turn with device' })
+    await turn.tap()
+    await expect(page.getByText('Motion access was not allowed: drag to look around instead.')).toBeVisible()
+    await expect(turn).not.toBeChecked()
+    await expect(turn).toBeEnabled()
   })
 
   test('ten visits in one tab keep WebGL alive: each exit releases its contexts', async ({ page }) => {
@@ -375,7 +496,7 @@ test.describe('virtual demo', () => {
     for (let i = 0; i < 10; i++) {
       const v = VIEWPOINTS[i % VIEWPOINTS.length]
       await page.locator('#virtual .vp-card', { hasText: v.name }).click() // in-app navigation: one document throughout
-      await expect(page.getByRole('button', { name: 'Start looking around' })).toBeVisible({ timeout: 60_000 })
+      await expect(page.getByRole('button', { name: COACH_START })).toBeVisible({ timeout: 60_000 })
       await page.getByRole('button', { name: 'Exit' }).click()
       await expect(page).toHaveURL(/\/#virtual$/)
     }

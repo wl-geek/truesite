@@ -157,4 +157,38 @@ describe('PoseFusion', () => {
     expect(fusion.poseAt(100)).not.toBeNull()
     expect(fusion.poseAt(2000)).toBeNull() // no sample for 2 s: the sensors went quiet
   })
+
+  it('addPosition moves the camera and leaves the code orientation alone; it needs a first full detection', () => {
+    const D = mat3Mul(LOOK_NORTH, C_FROM_DEVICE)
+    const fusion = new PoseFusion()
+    fusion.addOrientation(D, 0)
+    expect(fusion.addPosition({ R: R_WM, t: [0, 0, 1] }, 10)).toBe(false) // nothing to move yet
+    fusion.addDetection({ R: R_WM, t: [0, 0, 1] }, 'good', false, 1, 10)
+    const before = fusion.poseAt(10)!
+    // A reading with a wildly different rotation (made mid-turn) and the camera 20 cm to the side.
+    for (let k = 1; k <= 30; k++) {
+      fusion.addOrientation(D, 10 + k * 33)
+      expect(fusion.addPosition({ R: mat3Mul(rotationFromVector([0.4, 0.2, 0]), R_WM), t: [0.2, 0, 1] }, 10 + k * 33)).toBe(true)
+    }
+    const after = fusion.poseAt(1000)!
+    expect(rotationAngleBetween(before.R, after.R)).toBeLessThan(1e-9)
+    expect(after.t[0]).toBeCloseTo(0.2, 2)
+    expect(after.t[2]).toBeCloseTo(1, 2)
+  })
+
+  it('leadMaxS carries the position forward at the measured speed, by no more than that long', () => {
+    const D = mat3Mul(LOOK_NORTH, C_FROM_DEVICE)
+    const led = new PoseFusion({ position: { minCutoff: 50, beta: 0, dCutoff: 1 }, leadMaxS: 0.1 })
+    const held = new PoseFusion({ position: { minCutoff: 50, beta: 0, dCutoff: 1 } })
+    for (let k = 0; k <= 60; k++) { // the code slides across the view at 0.3 m/s
+      for (const f of [led, held]) {
+        f.addOrientation(D, k * 33)
+        f.addDetection({ R: R_WM, t: [0.3 * k * 0.033, 0, 1] }, 'good', false, 1, k * 33)
+      }
+    }
+    const last = 0.3 * 60 * 0.033
+    expect(held.poseAt(60 * 33 + 50)!.t[0]).toBeCloseTo(last, 2) // stays where the last reading put it
+    expect(led.poseAt(60 * 33 + 50)!.t[0] - last).toBeCloseTo(0.3 * 0.05, 2) // 50 ms on
+    expect(led.poseAt(60 * 33 + 400)!.t[0] - last).toBeCloseTo(0.3 * 0.1, 2) // capped at 0.1 s
+  })
 })

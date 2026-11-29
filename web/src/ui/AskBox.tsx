@@ -44,7 +44,7 @@ export function AskBox({ projectId, element, suggestions = SUGGESTIONS }: AskBox
       <form onSubmit={onSubmit} className="ask-form">
         <input type="text" value={question} maxLength={MAX_QUESTION} placeholder={`e.g. ${suggestions[0] ?? "What's the fire rating?"}`}
           onChange={(e) => setQuestion(e.target.value)} aria-label="Your question" disabled={busy} />
-        <button type="submit" className="btn btn-primary" disabled={busy || !question.trim()}>{busy ? 'Asking Gemini…' : 'Ask Gemini'}</button>
+        <button type="submit" className="btn btn-primary" disabled={busy || !question.trim()} aria-busy={busy}>{busy ? 'Asking Gemini…' : 'Ask Gemini'}</button>
       </form>
       <div className="ask-chips">
         {suggestions.map((s) => (

@@ -13,6 +13,7 @@
 /* AR × BIM × AI: three pillars */
 .about-pillars { display: grid; gap: 14px; margin: 0 0 56px; padding: 0; list-style: none; }
 .about-pillars li { padding: 22px 22px 24px; border-radius: 16px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); }
+.about .about-pillars h3 { margin-bottom: 8px; } /* two classes: the start page's own h3 rule comes later and would close the gap */
 .about-pillars p { margin: 0; font-size: 15.5px; line-height: 1.5; color: #c9d6e4; }
 .about-tag { display: inline-block; margin-bottom: 14px; padding: 4px 10px; border-radius: 8px; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; color: var(--ink); }
 .about-tag-ar { background: #ff8a4c; }

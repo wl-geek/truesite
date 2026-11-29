@@ -13,7 +13,10 @@ export type Deviation = (
   | { element: string; kind: 'missing'; note?: string; featuredAt: ViewpointId }
   | { element: string; kind: 'shifted'; offsetM: [number, number, number]; alsoMoves?: string[]; featuredAt: ViewpointId }
 ) & {
-  /** QR spots where too little of the element is in frame to judge it: its check there is not scored. */
+  /**
+   * QR spots that can't show the defect, so its check there is not scored: too little of the element is in frame, or
+   * (a shifted element) it moved along the line of sight from there, less than SIDEWAYS_MIN_M across it.
+   */
   notShownAt?: ViewpointId[]
 }
 
@@ -27,9 +30,13 @@ export type Deviation = (
  * The stands sit on grid lines, so a purlin or truss member in line with the stand hides behind a slab-mat bar:
  * choose members off that line (measured in the check's ID buffer: every one here gets a numbered mark).
  */
+/** A shift shows in a photo by how far the element moved across the line of sight; less than this is not scored. */
+export const SIDEWAYS_MIN_M = 0.3
+
 export const SITE_AS_BUILT: readonly Deviation[] = [
   { element: 'RC column C2', kind: 'missing', note: 'not cast yet: only its rebar cage stands', featuredAt: 'P1', notShownAt: ['P3'] },
-  { element: 'RC column B2', kind: 'shifted', offsetM: [-0.6, 0, 0], alsoMoves: ['Column cage B2'], featuredAt: 'P1' },
+  // From P3 and P4 the column moves along the line of sight (under 20 cm sideways): one photo from there can't show it.
+  { element: 'RC column B2', kind: 'shifted', offsetM: [-0.6, 0, 0], alsoMoves: ['Column cage B2'], featuredAt: 'P1', notShownAt: ['P3', 'P4'] },
   { element: 'Beam D1-D2', kind: 'missing', note: 'not cast yet: the open bay is still to pour', featuredAt: 'P2' },
   { element: 'Truss T3 diagonal 6', kind: 'missing', featuredAt: 'P3' },
   { element: 'Purlin P4 B-C', kind: 'missing', featuredAt: 'P3' },
