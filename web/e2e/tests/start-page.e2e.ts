@@ -140,6 +140,47 @@ test.describe('start page', () => {
     expect(await marked()).toEqual([])
   })
 
+  test('on a window taller than the end of the page, the marker still visits every nav item', async ({ page }) => {
+    // The page ends before the top of Checks comes near the top of a window this tall: it must not be skipped.
+    await page.setViewportSize({ width: 1280, height: 3600 })
+    await page.goto('/')
+    await page.waitForLoadState('networkidle')
+    const visited = await page.evaluate(async () => {
+      const seen: string[] = []
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      for (let y = 0; y <= max + 40; y += 40) {
+        window.scrollTo(0, Math.min(y, max))
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+        const marked = [...document.querySelectorAll('.tb-nav [aria-current]')].map((e) => e.textContent ?? '')
+        if (marked.length > 1) seen.push(`two markers at ${y}: ${marked.join(', ')}`)
+        if (marked.length && marked[0] !== seen.at(-1)) seen.push(marked[0])
+      }
+      return seen
+    })
+    expect(visited).toEqual(NAV.map((s) => s.label))
+  })
+
+  test('the bar keeps every nav label on one line at its narrowest', async ({ page }) => {
+    // 980 px is where the links move from the menu into the bar; a classic scrollbar takes some of that.
+    for (const width of [980, 1000, 1024, 1079, 1080]) {
+      await page.setViewportSize({ width, height: 700 })
+      await page.goto('/')
+      const links = page.locator('.tb-nav .tb-link')
+      await expect(links).toHaveCount(NAV.length)
+      const lines = await links.evaluateAll((els) => els.map((e) => {
+        const text = document.createRange()
+        text.selectNodeContents(e.querySelector('span')!)
+        return text.getClientRects().length // one box per line of the label
+      }))
+      expect(lines, `label lines at ${width} px`).toEqual(NAV.map(() => 1))
+      // Nothing in the bar overlaps or leaves the screen.
+      const boxes = await page.locator('.topbar .brand, .tb-nav .tb-link, .tb-cta').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right] }))
+      for (let i = 1; i < boxes.length; i++) expect(boxes[i][0], `item ${i} starts after item ${i - 1} at ${width} px`).toBeGreaterThanOrEqual(boxes[i - 1][1] - 0.5)
+      expect(boxes.at(-1)![1]).toBeLessThanOrEqual(width)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+    }
+  })
+
   for (const s of NAV.filter((n) => 'page' in n)) {
     test(`a shared /#${s.id} link lands on the ${s.label} section, and the ${s.label} nav link still opens its page @handheld`, async ({ page }) => {
       await page.goto(`/#${s.id}`)

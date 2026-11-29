@@ -23,17 +23,29 @@ export function isNavId(id: string): id is NavId {
 /** Where a section starts, measured from the top of the screen (null: the section is not on the page). */
 export type SectionTop<T extends string = NavId> = { id: T; top: number | null }
 
+/** The least scrolling every section gets as the current one, in px, however tall the window. */
+export const MIN_ROOM = 120
+
 /**
  * Which section the reader is in: the one that starts nearest above `line` (a line a little way down the screen), or
  * none while the first section is still below it. At the bottom of the page it is the last section, whose top may
- * never reach the line on a tall screen. `sections` come in page order.
+ * never reach the line on a tall screen.
+ *
+ * `roomLeft` is how far the page can still scroll down, in px. On a window so tall that the page ends before a late
+ * section's top reaches the line, the sections before it take their turn early, each for at least `MIN_ROOM` px of
+ * scrolling, so the marker never skips one. On an ordinary screen this changes nothing.
  */
-export function currentSection<T extends string>(sections: readonly SectionTop<T>[], line: number, atBottom: boolean): T | null {
-  const onPage = sections.filter((s): s is { id: T; top: number } => s.top !== null)
+export function currentSection<T extends string>(sections: readonly SectionTop<T>[], line: number, atBottom: boolean, roomLeft = Infinity): T | null {
+  const onPage = sections.filter((s): s is { id: T; top: number } => s.top !== null).sort((a, b) => a.top - b.top)
   if (atBottom) return onPage.at(-1)?.id ?? null
-  let current: { id: T; top: number } | null = null
-  for (const s of onPage) if (s.top <= line && (current === null || s.top >= current.top)) current = s
-  return current?.id ?? null
+  // From the last section back: how much further the reader must scroll before each one is current.
+  let next = roomLeft + MIN_ROOM // the last section is current at the end of the page at the latest
+  for (let i = onPage.length - 1; i >= 0; i--) {
+    const toGo = Math.min(onPage[i].top - line, next - MIN_ROOM)
+    if (toGo <= 0) return onPage[i].id
+    next = toGo
+  }
+  return null
 }
 
 /** The page is scrolled to its end (within `slack` px, for sub-pixel rounding). Never true before the first scroll. */

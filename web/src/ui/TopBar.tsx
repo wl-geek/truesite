@@ -28,7 +28,7 @@ export function goToSection(id: SectionId): void {
 
 /**
  * Which start-page section the reader is in, for the nav's current marker (the rule is `currentSection`): measured
- * against a line a quarter of the way down the screen, under the bar.
+ * against a line a quarter of the way down the screen, under the bar. Every section gets a turn, on any window size.
  */
 function useCurrentSection(enabled: boolean): NavId | null {
   const [current, setCurrent] = useState<NavId | null>(null)
@@ -39,8 +39,10 @@ function useCurrentSection(enabled: boolean): NavId | null {
       raf = 0
       const line = (document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0) + window.innerHeight * 0.25
       const tops = NAV_ITEMS.map((n) => ({ id: n.id, top: document.getElementById(n.id)?.getBoundingClientRect().top ?? null }))
-      const atBottom = isAtBottom({ scrollY: window.scrollY, viewportHeight: window.innerHeight, pageHeight: document.documentElement.scrollHeight })
-      setCurrent(currentSection(tops, line, atBottom))
+      const page = { scrollY: window.scrollY, viewportHeight: window.innerHeight, pageHeight: document.documentElement.scrollHeight }
+      const maxScroll = page.pageHeight - page.viewportHeight
+      // How far the page can still scroll, so a tall window skips no section (a page that cannot scroll marks none early).
+      setCurrent(currentSection(tops, line, isAtBottom(page), maxScroll > 0 ? maxScroll - page.scrollY : Infinity))
     }
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(measure) }
     measure()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentSection, isAtBottom, NAV_ITEMS, type SectionTop } from './navSections'
+import { currentSection, isAtBottom, MIN_ROOM, NAV_ITEMS, type SectionTop } from './navSections'
 
 /** Section tops for a page scrolled by `y`: the sections start at these page offsets, in page order. */
 const PAGE = { how: 1400, live: 2000, model: 3600, virtual: 4300, checks: 5500, about: 6200 } as const
@@ -58,6 +58,67 @@ describe('currentSection', () => {
     const tops: SectionTop<Id>[] = [{ id: 'checks', top: -300 }, { id: 'about', top: 700 }]
     expect(currentSection(tops, LINE, false)).toBe('checks')
     expect(currentSection(tops, LINE, true)).toBe('about')
+  })
+})
+
+describe('currentSection on a window taller than the end of the page', () => {
+  /** The whole scroll of a window `vh` tall over a page `pageHeight` long: the sections that were current, in order. */
+  const scrollThrough = (vh: number, pageHeight: number, step = 10) => {
+    const line = 62 + vh / 4
+    const max = pageHeight - vh
+    const seen: Id[] = []
+    const spans = new Map<Id, number>()
+    for (let y = 0; y <= max; y += step) {
+      const cur = currentSection(at(y), line, isAtBottom({ scrollY: y, viewportHeight: vh, pageHeight }), max - y)
+      if (!cur) continue
+      if (cur !== seen.at(-1)) seen.push(cur)
+      spans.set(cur, (spans.get(cur) ?? 0) + step)
+    }
+    return { seen, spans }
+  }
+  const PAGE_HEIGHT = 8000
+
+  it('skips a late section without the room rule: the page ends before its top reaches the line', () => {
+    // 3600 px tall: Checks would need 5500 - 962 = 4538 px of scroll, and the page has 4400.
+    const vh = 3600
+    const seen: Id[] = []
+    for (let y = 0; y <= PAGE_HEIGHT - vh; y += 10) {
+      const cur = currentSection(at(y), 62 + vh / 4, isAtBottom({ scrollY: y, viewportHeight: vh, pageHeight: PAGE_HEIGHT }))
+      if (cur && cur !== seen.at(-1)) seen.push(cur)
+    }
+    expect(seen).toEqual(['how', 'live', 'model', 'virtual', 'about'])
+  })
+
+  it('visits every section in order all the same, each for at least the minimum room', () => {
+    for (const vh of [3600, 4200, 5000]) {
+      const { seen, spans } = scrollThrough(vh, PAGE_HEIGHT)
+      expect(seen, `${vh} px tall`).toEqual(['how', 'live', 'model', 'virtual', 'checks', 'about'])
+      expect(spans.get('checks'), `Checks on a ${vh} px window`).toBeGreaterThanOrEqual(MIN_ROOM - 10)
+    }
+  })
+
+  it('never goes back to an earlier section on the way down', () => {
+    const order = NAV_ITEMS.map((n) => n.id as Id)
+    for (const vh of [500, 900, 2200, 3600, 5000]) {
+      let last = -1
+      const line = 62 + vh / 4
+      for (let y = 0; y <= PAGE_HEIGHT - vh; y += 3) {
+        const cur = currentSection(at(y), line, isAtBottom({ scrollY: y, viewportHeight: vh, pageHeight: PAGE_HEIGHT }), PAGE_HEIGHT - vh - y)
+        const i = cur ? order.indexOf(cur) : -1
+        expect(i, `${vh} px tall, ${y} px down`).toBeGreaterThanOrEqual(last)
+        last = i
+      }
+    }
+  })
+
+  it('changes nothing on an ordinary screen: the same section with and without the room rule, all the way down', () => {
+    for (const vh of [500, 844, 900, 1400, 2200]) {
+      const line = 62 + vh / 4
+      for (let y = 0; y <= PAGE_HEIGHT - vh; y += 7) {
+        const atBottom = isAtBottom({ scrollY: y, viewportHeight: vh, pageHeight: PAGE_HEIGHT })
+        expect(currentSection(at(y), line, atBottom, PAGE_HEIGHT - vh - y), `${vh} px tall, ${y} px down`).toBe(currentSection(at(y), line, atBottom))
+      }
+    }
   })
 })
 

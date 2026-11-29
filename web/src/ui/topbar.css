@@ -13,7 +13,7 @@
 .tb-nav { display: none; flex: 1; justify-content: center; gap: 4px; }
 .tb-link {
   position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border-radius: 10px;
-  color: #c3d3e4; font-size: 14px; font-weight: 600; text-decoration: none; transition: color 0.18s, background-color 0.18s;
+  color: #c3d3e4; font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: color 0.18s, background-color 0.18s;
 }
 .tb-link[aria-current] { color: var(--white); }
 /* The current marker: every link has the line, drawn in from the middle as the reader reaches its section and out as they leave. */
@@ -50,5 +50,12 @@
   .tb-nav { display: flex; }
   .tb-menu-btn, .tb-menu { display: none; }
   .tb-right { margin-left: 0; }
+}
+/* Just wide enough for the bar: the six links close up so each label stays on one line (a wrapped label sits on its marker). */
+@media (min-width: 980px) and (max-width: 1079.98px) {
+  .topbar { gap: 8px; }
+  .tb-nav { gap: 0; }
+  .tb-nav .tb-link { gap: 6px; padding: 0 8px; }
+  .tb-nav .tb-link::after { left: 8px; right: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .tb-link, .tb-link::after, .tb-cta { transition: none; } }
