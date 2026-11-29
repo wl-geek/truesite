@@ -40,6 +40,21 @@
 .vs-coach p { margin: 0 0 8px; }
 .vs-coach ul { margin: 0 0 10px; padding-left: 18px; display: grid; gap: 4px; font-size: 14.5px; }
 .vs-coach .vs-btn { border-color: var(--steel); background: var(--steel); pointer-events: auto; }
+/* Small screens: the note must never end up under the controls, or Start looking around sits behind Check as-built.
+   It goes over them (z-index), and sits in the free space between the top row and the controls: a little above the
+   middle on an upright phone, wide and flat with one row of controls on a phone held sideways. */
+.vs-coach { z-index: 1; }
+@media (max-width: 599px) { .vs-coach { top: calc(50% - 36px); } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .vs-coach {
+    top: calc(50% - 11px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px;
+    width: min(700px, calc(100% - 32px)); padding: 10px 14px; font-size: 14.5px;
+  }
+  .vs-coach p, .vs-coach ul { grid-column: 1; margin: 0; }
+  .vs-coach ul { gap: 2px; font-size: 13.5px; }
+  .vs-coach .vs-btn { grid-column: 2; grid-row: 1 / span 2; }
+  .vs-controls .vs-check { flex: 1 1 200px; min-width: 180px; max-width: 360px; }
+}
 
 /* Hover label (mouse only), as in the 3D viewer. */
 .vs-hover {

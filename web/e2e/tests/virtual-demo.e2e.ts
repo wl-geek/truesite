@@ -382,6 +382,24 @@ test.describe('virtual demo', () => {
     await expect(page.getByRole('note')).toBeHidden() // the canvas took the drag
   })
 
+  test('on small screens the intro note is never under the controls: Start looking around takes the tap @handheld', async ({ page }) => {
+    // A phone held sideways, an upright phone with the browser's bars showing, and a small phone.
+    for (const [width, height] of [[844, 390], [390, 664], [320, 568]]) {
+      await page.setViewportSize({ width, height })
+      await enterVirtualSite(page, 'P1')
+      const start = page.getByRole('button', { name: 'Start looking around' })
+      const box = (await start.boundingBox())!
+      // Whatever is drawn on top at the button's corners is the button itself, not Check as-built or the view tools.
+      for (const [x, y] of [[box.x + 4, box.y + 4], [box.x + box.width - 4, box.y + box.height - 4]]) {
+        expect(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.textContent, [x, y]), `${width}x${height}`).toBe('Start looking around')
+      }
+      expect(box.y + box.height, `${width}x${height}: inside the view`).toBeLessThanOrEqual(height)
+      await start.click()
+      await expect(page.getByRole('note')).toBeHidden()
+      await expect(page.getByRole('button', { name: 'Check as-built' })).toBeEnabled()
+    }
+  })
+
   test('Turn with device is a switch like its neighbours: on looks on, never disabled @handheld', async ({ page, isMobile, log }) => {
     test.skip(!isMobile, 'touch devices only')
     await motionAccess(page, 'granted')
