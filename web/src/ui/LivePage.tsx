@@ -785,7 +785,7 @@ export function LivePage({ projectId, anchorId }: LivePageProps) {
               </p>
             )}
             {!handheld && loaded && (
-              <p className="live-device-note">Made for tablets and phones: open this page on an iPad or a phone for the best experience.</p>
+              <p className="live-device-note">Made for phones and tablets: open this page on a phone or tablet for the best experience.</p>
             )}
             {camError && <p className="status status-error" role="alert">{CAMERA_ERRORS[camError]}</p>}
             {(camError || error) && (

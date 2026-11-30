@@ -39,7 +39,7 @@ export function HomePage() {
             <p className="home-eyebrow">AR × BIM × AI for construction</p>
             <h1 id="home-title"><span>See the design where you build.</span>{' '}<span>Check the build against it.</span></h1>
             <p className="home-lede">
-              Scan a QR code and the BIM model appears on site at true scale, through the camera of a tablet or phone. Tap{' '}
+              Scan a QR code and the BIM model appears on site at true scale, through the camera of a phone or tablet. Tap{' '}
               <strong>Check as-built</strong> and Gemini compares what is built with the design, pins the differences and
               drafts the issue.
             </p>
@@ -53,7 +53,7 @@ export function HomePage() {
             <a href="/#demo" className="home-watch" onClick={jumpTo('demo')}><Icon name="play" />Watch the demo video (3:25)</a>
             <ul className="home-proof" aria-label="Highlights">
               <li><Icon name="check" />No app to install</li>
-              <li><Icon name="check" />Made for tablets and phones</li>
+              <li><Icon name="check" />Made for phones and tablets</li>
               <li><Icon name="check" />Gemini on Google Cloud</li>
             </ul>
           </div>
@@ -63,7 +63,7 @@ export function HomePage() {
 
       <div className="home-theme">
         <p className="home-wrap"><span className="home-theme-tag">Future of Work</span>
-          Future of Work on site: the design on every crew's tablet or phone, and a Gemini check before the pour.</p>
+          Future of Work on site: the design on every crew's phone or tablet, and a Gemini check before the pour.</p>
       </div>
 
       <section id="demo" className="home-section home-wrap" aria-labelledby="demo-title">
@@ -126,7 +126,7 @@ export function HomePage() {
             </div>
           </div>
           <p className="home-device"><Icon name="phone" />
-            <span><strong>Made for tablets and phones.</strong> An iPad gives the biggest view; a phone works too.</span>
+            <span><strong>Made for phones and tablets.</strong> Any recent phone or tablet works, in the browser.</span>
           </p>
 
           <div className="live-onsite">
@@ -193,7 +193,7 @@ export function HomePage() {
                   <li>Print on US Letter at <strong>100%</strong> (not "Fit") and measure the check bar: it must read 10.0 cm.</li>
                   <li>Mount each sheet flat on a board, code centre <strong>{CODE_HEIGHT_M.toFixed(2)} m</strong> above the ground, board vertical.</li>
                   <li>Set out from point O with the layout plan. Square each board to its grid line: 1° off swings the far end about 20 cm.</li>
-                  <li>Mark the X <strong>{STAND_OFF_M} m</strong> in front of each code. Calibrate each iPad or phone once in <strong>Setup</strong>.</li>
+                  <li>Mark the X <strong>{STAND_OFF_M} m</strong> in front of each code. Calibrate each phone or tablet once in <strong>Setup</strong>.</li>
                 </ul>
               </div>
             </details>
@@ -255,7 +255,7 @@ export function HomePage() {
           </div>
           <ol className="sim-steps">
             <li><strong>Pick a QR spot.</strong> You stand on its X, where the sheet's code places you in the model.</li>
-            <li><strong>Look around.</strong> Drag, or turn your tablet or phone. You stay on the spot, as you would on site.</li>
+            <li><strong>Look around.</strong> Drag, or turn your phone or tablet. You stay on the spot, as you would on site.</li>
             <li><strong>Check as-built.</strong> Gemini pins what's off on your view; Draft issue turns a finding into an issue.</li>
             <li><strong>Go again from a second spot.</strong> Switch spots at the top of the demo. TrueSite compares the two viewpoints, and <Link to="/checks">Checks</Link> keeps every finding for you to confirm or dismiss.</li>
           </ol>
