@@ -109,7 +109,7 @@ While the camera runs, the view is full screen with an Exit button. **Transparen
   - questions, issue drafts and site reports share a daily budget of 300
   - 4 MB and 4 megapixels per uploaded image
   - at most 2 Cloud Run instances
-- **Cost and time:** a check costs about US$0.05 with the close-up second look and US$0.013 without, estimated from the token usage on the deployed service (25 and 22 Nov). On 25 Nov a check with the second look took 24.5 s on average (18–36 s).
+- **Cost and time:** a check as deployed (two looks behind every flag, close-ups for columns) costs about US$0.07 of Gemini and takes about 18 s, over 40 live checks on 29 Nov, estimated from the token usage on the deployed service. Without the close-up second look it cost about US$0.013 and took 13.7 s (22 Nov).
 
 ## Accuracy
 
@@ -117,7 +117,8 @@ While the camera runs, the view is full screen with an Exit button. **Transparen
 |---|---|
 | Pose, **simulation** (1280×720, 0.5 px corner noise, a 25 cm code at 0.5–3 m) | median 3.6 mm translation, 0.66° rotation |
 | Self-calibration, **simulation** (30 tilted views) | focal length within 1% |
-| Steadiness on a stand, **ray-traced test videos** (`web/e2e/tests/live-ar-stability.e2e.ts`) | under 0.6 px a frame with the motion sensors in every case (0.02–0.58 px measured), down from 1–44 px before the steadiness fixes of 17 Oct |
+| Steadiness on a stand, **ray-traced test videos** (`web/e2e/tests/live-ar-stability.e2e.ts`) | 0.02–0.1 px a frame with the motion sensors (30 Nov run), 0.04–0.55 px without them, down from 1–44 px before the steadiness fixes of 17 Oct |
+| As-built check, **simulated**, as deployed since 29 Nov (two looks behind every flag, close-ups for columns): 40 live checks with Gemini 3.8 Flash, 5 sweeps of the four spots on a clean and a cluttered site | found 137 of 140 per view (135 before); **11 false alarms in 990 element comparisons** (17 before); about 18 s and US$0.07 a check (run of 29 Nov, 2.5% column threshold spot-checked on 7 more checks) |
 | Virtual demo check at P1 on the deployed service (the run in the demo video) | found 2 of the 5 planted defects in view, no false alarms |
 | Overlay error on a real phone or tablet at 1, 2, 3 m | **Not measured on a device yet** (`eval/overlay.csv` has no rows) |
 | As-built check, **simulated**: the virtual demo's simulated as-built at P1–P4 with live Gemini 3.8 Flash on the deployed service, 16 planted defects in view across the four spots, 5 rounds of 4 checks | **With the close-up second look (25 Nov):** 12.2 of 16 found on average (11–13), 1.8 false alarms a round (1–3), 24.5 s a check. **Without it (22 Nov):** 9.2 found, 4.6 false alarms a round, 13.7 s a check. It finds elements not built, a column 60 cm off sideways and the missing edge protection every time; it still misses a 60 cm shift straight towards or away from the camera, and calls a far, partly hidden column "can't judge". |

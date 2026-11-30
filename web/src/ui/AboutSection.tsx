@@ -83,7 +83,7 @@ export function AboutSection() {
               <li><strong>Gemini busy?</strong> The check retries, then a lighter model takes over.</li>
               <li><strong>A close-up times out?</strong> A guardrail or column flag stays, marked for a closer look.</li>
               <li><strong>Fair use.</strong> Limits per address and per day.</li>
-              <li><strong>Tested.</strong> Over 1,400 automated tests and 211 browser tests on iPad, iPhone and desktop.</li>
+              <li><strong>Tested.</strong> Over 1,400 automated tests and 221 browser tests on iPad, iPhone and desktop.</li>
             </ul>
           </div>
         </div>

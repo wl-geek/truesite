@@ -43,12 +43,12 @@ export function DeviceTip({ url, anchor, virtualHref, onLeave }: Props) {
         <p className="dt-step" aria-live="polite">Step {step} of 2</p>
         {step === 1 ? (
           <>
-            <h2 id="dt-title">Open live AR on your smartphone</h2>
-            <p>Live AR needs a phone's camera and motion sensors, so it doesn't run on a laptop or PC. Use your smartphone for
-              the best experience; a tablet works too.</p>
+            <h2 id="dt-title">Open live AR on a tablet or phone</h2>
+            <p>Live AR needs the camera and motion sensors of a tablet or phone, so it doesn't run on a laptop or PC. An iPad
+              gives the biggest view; a phone works too.</p>
             <div className="dt-handoff">
               <img src={qr} width="132" height="132" alt="QR code for this live view" />
-              <p><strong>Scan this code with your smartphone.</strong> This live view opens there.</p>
+              <p><strong>Scan this code with your tablet or phone.</strong> This live view opens there.</p>
             </div>
             <div className="dt-actions">
               <button type="button" className="btn btn-accent" ref={primary as RefObject<HTMLButtonElement>} onClick={() => setStep(2)}>
