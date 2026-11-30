@@ -90,7 +90,8 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
   const worldRef = useRef<World | null>(null)
   const anglesRef = useRef<LookAngles>({ yaw: yawOf(vp.look), pitch: (openPitchDeg(vp) * Math.PI) / 180 })
   const dirty = useRef(true)
-  const showDesignRef = useRef(true)
+  // The BIM overlay starts off: the site first, then the design when the visitor switches it on (Wai, 30 Nov).
+  const showDesignRef = useRef(false)
   const insetRef = useRef<Inset>(NO_INSET)
   const turnRef = useRef(0)
   const pinsRef = useRef<Group | null>(null)
@@ -99,7 +100,7 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
   const wide = useMedia(WIDE)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [error, setError] = useState<string | null>(null)
-  const [showDesign, setShowDesign] = useState(true)
+  const [showDesign, setShowDesign] = useState(false)
   const [motionOn, setMotionOn] = useState(false)
   const [coach, setCoach] = useState(true)
   const [checking, setChecking] = useState(false)
@@ -295,18 +296,28 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
     if (overhead) turnToward({ yaw: yawOf(vp.look), pitch: (vp.workPitchDeg * Math.PI) / 180 })
   }
 
+  /** Switches the BIM overlay on: asking for an element's details means wanting to see it in the design. */
+  const showOverlay = useCallback(() => {
+    if (showDesignRef.current) return
+    showDesignRef.current = true
+    setShowDesign(true)
+    dirty.current = true
+  }, [])
+
   /** The finding's element: its details (and result) open, the view turns to it unless it was tapped in the view. */
   const selectFinding = useCallback((f: Finding, turn: boolean) => {
     setSelectedMark(f.mark)
     setSelected(f.guid)
+    showOverlay()
     if (turn) turnTo(f.guid)
-  }, [turnTo])
+  }, [turnTo, showOverlay])
   const findingFor = useCallback((guid: string | null) => outcome?.result.findings.find((f) => f.guid === guid) ?? null, [outcome])
   // Saved issues are shared with the 3D model: the same browser session reads the same list.
   const { issues, add: addIssue } = useSavedIssues(PROJECT_ID)
   const savedGuids = useMemo(() => new Set(issues.map((i) => i.guid)), [issues])
   const selectIssue = (i: { guid: string }) => {
     setSelected(i.guid)
+    showOverlay()
     setSelectedMark(findingFor(i.guid)?.mark ?? null)
     turnTo(i.guid)
   }
@@ -600,11 +611,11 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
 
       {status === 'ready' && coach && (
         <div className="vs-coach" role="note">
-          <p><strong>You're on the X at {vp.id}.</strong> The BIM design is laid over the simulated site, like live AR, and a
-            few defects are planted {overhead ? 'in the roof above you' : 'in this view'}.</p>
+          <p><strong>You're on the X at {vp.id}.</strong> This is a simulated site under construction, with a few defects
+            planted {overhead ? 'in the roof above you' : 'in this view'}.</p>
           <ul>
             <li>Turn on the spot: {touch ? `drag, or switch on Turn with device and turn your ${handheld}` : 'drag, or use the arrow keys'}.</li>
-            <li>Tap an element for its details; switch the BIM overlay off to see the bare site.</li>
+            <li>Switch on <strong>BIM overlay</strong> to see the design over the site, like live AR, then tap an element for its details.</li>
             <li>{overhead ? 'Look up at the roof' : 'Aim at the work'} and tap <strong>Check as-built</strong>.</li>
             {clutter && <li>This is the cluttered test site: pallets, props, scaffolding and people that the model doesn't have.</li>}
           </ul>

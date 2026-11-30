@@ -6,12 +6,12 @@ const NAV = [
   { id: 'how', label: 'How it works', heading: 'How it works' },
   { id: 'live', label: 'Live AR', heading: 'See the BIM model live, through your camera' },
   { id: 'virtual', label: 'Virtual demo', heading: 'Try the idea in a virtual demo' },
-  { id: 'model', label: '3D model', heading: 'The whole building, in 3D', page: '/model' },
-  { id: 'checks', label: 'Checks', heading: 'Review every check in one place', page: '/checks' },
+  { id: 'model', label: '3D model', heading: 'The whole building, in 3D', page: '/model', open: 'Open the 3D model' },
+  { id: 'checks', label: 'Checks', heading: 'Review every check in one place', page: '/checks', open: 'Open Checks' },
   { id: 'about', label: 'About', heading: 'How we built it' },
 ] as const
-/** The nav links that scroll to their section; the other two open their page. */
-const SECTIONS = NAV.filter((n) => !('page' in n))
+/** Every nav link scrolls to its section; the 3D model and Checks sections also carry the button to their page. */
+const SECTIONS = NAV
 
 /** Top of a section relative to the bottom of the sticky top bar, once smooth scrolling has settled. */
 async function sectionOffset(page: Page, id: string): Promise<number> {
@@ -182,7 +182,7 @@ test.describe('start page', () => {
   })
 
   for (const s of NAV.filter((n) => 'page' in n)) {
-    test(`a shared /#${s.id} link lands on the ${s.label} section, and the ${s.label} nav link still opens its page @handheld`, async ({ page }) => {
+    test(`a shared /#${s.id} link lands on the ${s.label} section; its button opens the page, where the nav link is current @handheld`, async ({ page }) => {
       await page.goto(`/#${s.id}`)
       await expect(page.locator(`section#${s.id}`).getByRole('heading', { level: 2, name: s.heading })).toBeVisible()
       await expect.poll(() => sectionOffset(page, s.id)).toBeLessThanOrEqual(4)
@@ -191,12 +191,16 @@ test.describe('start page', () => {
       let nav = await sectionLinks(page)
       await expect(nav.getByRole('link', { name: s.label, exact: true })).toHaveAttribute('aria-current', 'location')
       await expect(nav.locator('[aria-current]')).toHaveCount(1)
-      await expect(nav.getByRole('link', { name: s.label, exact: true })).toHaveAttribute('href', s.page)
-      await nav.getByRole('link', { name: s.label, exact: true }).click()
+      await expect(nav.getByRole('link', { name: s.label, exact: true })).toHaveAttribute('href', `/#${s.id}`)
+      await page.locator(`section#${s.id}`).getByRole('link', { name: s.open }).click()
       await expect(page).toHaveURL(new RegExp(`${s.page}$`))
       nav = await sectionLinks(page)
       await expect(nav.getByRole('link', { name: s.label, exact: true })).toHaveAttribute('aria-current', 'page')
       await expect(nav.locator('[aria-current]')).toHaveCount(1)
+      // From the page, its nav link goes back to its section on the start page (the journey, not a jump into the tool).
+      await nav.getByRole('link', { name: s.label, exact: true }).click()
+      await expect(page).toHaveURL(new RegExp(`/#${s.id}$`))
+      await expect(page.locator(`section#${s.id}`).getByRole('heading', { level: 2, name: s.heading })).toBeVisible()
     })
   }
 

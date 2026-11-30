@@ -63,11 +63,11 @@ test.describe('virtual demo', () => {
       for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowRight')
 
       const overlay = page.getByRole('switch', { name: 'BIM overlay' })
-      await expect(overlay).toBeChecked() // on from the start, like live AR
-      await overlay.click()
-      await expect(overlay).not.toBeChecked()
+      await expect(overlay).not.toBeChecked() // off from the start: the site first, the design when asked for
       await overlay.click()
       await expect(overlay).toBeChecked()
+      await overlay.click()
+      await expect(overlay).not.toBeChecked()
 
       const answer = page.waitForResponse((r) => r.url().endsWith('/api/check'))
       await runVirtualCheck(page, v.id)
@@ -116,6 +116,10 @@ test.describe('virtual demo', () => {
     await page.getByRole('button', { name: 'Start looking around' }).click()
     const panel = page.locator('aside.element-panel')
     const box = (await page.locator('canvas.vs-canvas').boundingBox())!
+    // With the overlay off (as it starts), a tap on the view opens nothing: the details come from the BIM overlay.
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.45)
+    await expect(panel).toBeHidden()
+    await page.getByRole('switch', { name: 'BIM overlay' }).click()
     let tapped: [number, number] | null = null
     for (const [fx, fy] of [[0.5, 0.45], [0.3, 0.5], [0.7, 0.5], [0.5, 0.3], [0.4, 0.6]] as const) {
       await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy)
@@ -128,11 +132,11 @@ test.describe('virtual demo', () => {
     await page.keyboard.press('Escape')
     await expect(panel).toBeHidden()
 
-    // With the overlay off, a tap on the same spot opens nothing: the details come from the BIM overlay.
+    // Switched off again, a tap on the same spot opens nothing.
     await page.getByRole('switch', { name: 'BIM overlay' }).click()
     await page.mouse.click(box.x + box.width * tapped![0], box.y + box.height * tapped![1])
     await expect(panel).toBeHidden()
-    await page.getByRole('switch', { name: 'BIM overlay' }).click()
+    expect(tapped).not.toBeNull()
 
     // After a check, picking a finding turns to its element and shows its result, the planted truth and Draft issue.
     await runVirtualCheck(page, 'P1')
@@ -141,6 +145,7 @@ test.describe('virtual demo', () => {
     const name = (await first.locator('.finding-text strong').textContent())!
     await first.locator('.finding-main').click()
     await expect(panel.locator('h2')).toHaveText(name)
+    await expect(page.getByRole('switch', { name: 'BIM overlay' })).toBeChecked() // picking a finding shows the design
     const result = panel.getByRole('region', { name: 'As-built check result' })
     await expect(result).toContainText('Why it matters:')
     await expect(panel.locator('.ep-planted')).toContainText('Planted in this demo:')
@@ -187,7 +192,7 @@ test.describe('virtual demo', () => {
       return ((await (await answer).json()).result.findings as { name: string }[]).map((f) => f.name)
     }
     await enterVirtualSite(page, 'P3', { onTheCode: true })
-    await expect(page.locator('.vs-coach')).toContainText('a few defects are planted in the roof above you')
+    await expect(page.locator('.vs-coach')).toContainText('a few defects planted in the roof above you')
     await expect(page.getByRole('button', { name: 'Start looking around' })).toHaveCount(0)
     const level = await marksOf() // straight from the opening view: the roof is out of the picture
     expect(level.filter((name) => (FEATURED.P3 as readonly string[]).includes(name)).length).toBeLessThan(FEATURED.P3.length)
@@ -443,8 +448,11 @@ test.describe('virtual demo', () => {
     await turn.tap()
     await expect(turn).toBeChecked()
     await expect(page.getByRole('note')).toBeHidden() // turning it on puts the coach away
-    // On: the knob to the right on the orange track, exactly as the BIM overlay switch (on from the start) shows it.
-    await expect.poll(() => switchLook(turn)).toEqual(await switchLook(overlay))
+    // On: the knob to the right on the orange track, exactly as the BIM overlay switch shows it when on.
+    await overlay.tap()
+    await expect(overlay).toBeChecked()
+    // Both settled (the knob slides): the same look.
+    await expect.poll(async () => JSON.stringify(await switchLook(turn)) === JSON.stringify(await switchLook(overlay))).toBe(true)
     const on = await switchLook(turn)
     expect(on.track).toBe('rgb(255, 106, 19)')
     expect(on.track).not.toBe(off.track)

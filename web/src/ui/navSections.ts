@@ -1,7 +1,7 @@
 /**
  * The nav and the start page share one list: every nav item is a section of the start page, in this order, so the
  * nav's current marker can follow the reader down the page without skipping an item. Two items also have a page of
- * their own (`path`): their nav links open that page, and the start page shows what the page does.
+ * their own (`path`): their nav links go to the section, which shows what the page does and opens it.
  */
 export type NavItem = { id: string; label: string; icon: string; path?: string }
 

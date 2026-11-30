@@ -81,9 +81,10 @@ function useScrollProgress(bar: React.RefObject<HTMLElement | null>): void {
 
 /**
  * The app's top bar: brand, the nav and one call to action. Every nav item is a section of the start page, and on the
- * start page the marker (`aria-current="location"`) follows the reader through all of them. The 3D model and Checks
- * also have pages of their own: their links open the page, and are marked `aria-current="page"` there. On phones the
- * links fold into a menu.
+ * start page the marker (`aria-current="location"`) follows the reader through all of them. Every link goes to its
+ * section, including the 3D model and Checks: their sections say what they do and carry the button that opens the
+ * page (Wai, 30 Nov: the journey reads better than a jump straight into the tool). On those pages the link is marked
+ * `aria-current="page"`. On phones the links fold into a menu.
  */
 export function TopBar({ route }: { route: Route }) {
   const [open, setOpen] = useState(false)
@@ -110,33 +111,16 @@ export function TopBar({ route }: { route: Route }) {
     setOpen(false)
     goToSection(id)
   }
-  const openPage = (path: string, alreadyThere: boolean) => (e: React.MouseEvent) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return // let new-tab clicks through
-    e.preventDefault()
-    setOpen(false)
-    if (!alreadyThere) { navigate(path); window.scrollTo(0, 0) }
-  }
-  /** On its own page a link is the current page; the 3D model stays put, and one check goes back to the list. */
-  const pageState: Record<'model' | 'checks', { current: boolean; stay: boolean }> = {
-    model: { current: route.name === 'viewer', stay: route.name === 'viewer' },
-    checks: { current: route.name === 'checks', stay: route.name === 'checks' && !route.runId },
-  }
+  /** On the 3D model or the Checks page, its link is the current page. */
+  const onPage: Record<'model' | 'checks', boolean> = { model: route.name === 'viewer', checks: route.name === 'checks' }
   const icon = (d: string) => (
     <svg className="tb-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
   )
   const links = NAV_ITEMS.map((n) => {
-    const here = current === n.id ? 'location' as const : undefined
-    if (!('path' in n)) {
-      return (
-        <a key={n.id} href={`/#${n.id}`} className="tb-link" aria-current={here} onClick={go(n.id)}>
-          {icon(n.icon)}<span>{n.label}</span>
-        </a>
-      )
-    }
-    const page = pageState[n.id]
+    const here = 'path' in n && onPage[n.id] ? 'page' as const : current === n.id ? 'location' as const : undefined
     return (
-      <a key={n.id} href={n.path} className="tb-link" aria-current={page.current ? 'page' : here} onClick={openPage(n.path, page.stay)}>
+      <a key={n.id} href={`/#${n.id}`} className="tb-link" aria-current={here} onClick={go(n.id)}>
         {icon(n.icon)}<span>{n.label}</span>
       </a>
     )
