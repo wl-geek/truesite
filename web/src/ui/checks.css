@@ -250,3 +250,9 @@
 .fcard-views-confirmed { background: #e9f6ec; color: #1d5a24; }
 .fcard-views-disputed, .fcard-views-elsewhere { background: #fff3e8; color: #6b2e06; }
 .fcard-views-link { display: inline-block; margin-left: 8px; padding: 6px 0; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+
+/* The list's foot: the note on the left, Clear the list on the right (under it on a phone). */
+.checks-foot-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 12px; }
+.checks-foot-row .checks-foot { margin: 0; }
+.checks-clear h2 { margin: 0 0 8px; font-size: 20px; }
+.checks-clear p { margin: 0 0 16px; color: var(--steel); line-height: 1.5; }

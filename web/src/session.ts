@@ -22,6 +22,7 @@ export function getSessionId(): string {
   try {
     const stored = localStorage.getItem(SESSION_KEY)
     if (stored && SESSION_ID_RE.test(stored)) return stored
+    if (pageSession) { localStorage.setItem(SESSION_KEY, pageSession); return pageSession }
     const id = newUuidV4()
     localStorage.setItem(SESSION_KEY, id)
     return id
@@ -30,4 +31,24 @@ export function getSessionId(): string {
     pageSession ??= newUuidV4()
     return pageSession
   }
+}
+
+/**
+ * A new, empty session for this browser: "Clear the list" on the Checks page. The checks and issues of the old session
+ * stay stored until their 30 days are up, seen by no one (nothing is sent with the old id again). This tab's
+ * remembered last check and report runs belong to the old session, so they go too. Returns the new id.
+ */
+export function startNewSession(): string {
+  const id = newUuidV4()
+  pageSession = id
+  try {
+    localStorage.setItem(SESSION_KEY, id)
+  } catch { /* storage blocked: the page keeps the new id until it reloads */ }
+  try {
+    const keys = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i) ?? '')
+    for (const k of keys) {
+      if (k.startsWith('truesite.lastCheck.') || k.startsWith('truesite.reportRuns.')) sessionStorage.removeItem(k)
+    }
+  } catch { /* nothing remembered in this tab */ }
+  return id
 }

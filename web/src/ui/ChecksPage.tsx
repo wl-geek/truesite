@@ -5,6 +5,7 @@ import { countViews, viewsNote, viewsSummary } from '../check/multiView'
 import { isFlagged, reviewFirst } from '../check/reviewOrder'
 import { whyItMatters } from '../check/risk'
 import { checksPathFor, navigate } from '../router'
+import { startNewSession } from '../session'
 import {
   costAndTime, cropFor, decisionLine, exactTime, modelLabel, needsReview, OFFLINE_MODEL, reviewErrorMessage, reviewState, seconds,
   secondLookSummary, serverNotes, shortHash, sourceLabel, tokensText, totals, usd, viewpointLabel, type Totals,
@@ -76,6 +77,7 @@ function CheckList() {
   const sum = useMemo(() => totals(runs ?? []), [runs])
   const shown = (runs ?? []).filter((r) => filter === 'all' || needsReview(r))
   const offline = (runs ?? []).some((r) => r.model_version === OFFLINE_MODEL)
+  const [clearing, setClearing] = useState(false)
 
   return (
     <>
@@ -127,10 +129,38 @@ function CheckList() {
           {shown.length === 0
             ? <p className="checks-none">No checks need review: every flagged finding has a decision.</p>
             : table ? <RunTable runs={shown} /> : <RunCards runs={shown} />}
-          <p className="note checks-foot">Checks are kept for 30 days and show only in the browser that ran them.</p>
+          <div className="checks-foot-row">
+            <p className="note checks-foot">Checks are kept for 30 days and show only in the browser that ran them.</p>
+            <button type="button" className="btn" onClick={() => setClearing(true)}>Clear the list</button>
+          </div>
         </>
       )}
+      {clearing && <ClearListDialog onCancel={() => setClearing(false)} onClear={() => { startNewSession(); setClearing(false); reload() }} />}
     </>
+  )
+}
+
+/** Clear the list: this browser starts a new, empty session (session.ts startNewSession). Asked once, plainly. */
+function ClearListDialog({ onCancel, onClear }: { onCancel: () => void; onClear: () => void }) {
+  const dialog = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    dialog.current?.querySelector<HTMLButtonElement>('button')?.focus()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onCancel])
+  return (
+    <div className="modal-backdrop" onClick={onCancel}>
+      <div className="panel modal checks-clear" role="dialog" aria-modal="true" aria-label="Clear the list" ref={dialog} onClick={(e) => e.stopPropagation()}>
+        <h2>Clear this list of checks?</h2>
+        <p>This browser starts a new, empty list, with no saved issues. The checks in this list can’t be opened from here
+          again: they stay stored, seen by no one, and are deleted after 30 days as usual.</p>
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={onCancel}>Keep the list</button>
+          <button type="button" className="btn btn-primary" onClick={onClear}>Clear the list</button>
+        </div>
+      </div>
+    </div>
   )
 }
 
