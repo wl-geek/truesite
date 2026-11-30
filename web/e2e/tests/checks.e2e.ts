@@ -177,6 +177,26 @@ test.describe('Checks page', () => {
     expectClean(log)
   })
 
+  test('Clear the list starts an empty list for this browser, after asking; Keep the list changes nothing @handheld', async ({ page, log }) => {
+    const runId = await checkAndOpen(page)
+    await page.getByRole('link', { name: 'Back to all checks' }).click()
+    await expect(page.getByRole('link', { name: /P1 · South approach/ })).toBeVisible()
+    await page.getByRole('button', { name: 'Clear the list' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Clear the list' })
+    await expect(dialog).toContainText('deleted after 30 days')
+    await dialog.getByRole('button', { name: 'Keep the list' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByRole('link', { name: /P1 · South approach/ })).toBeVisible() // nothing changed
+    await page.getByRole('button', { name: 'Clear the list' }).click()
+    await dialog.getByRole('button', { name: 'Clear the list' }).click()
+    await expect(page.getByRole('heading', { name: 'No checks yet.' })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'No checks yet.' })).toBeVisible() // kept across a reload
+    await page.goto(`/checks?run=${runId}`)
+    await expect(page.getByRole('heading', { name: 'Check not found' })).toBeVisible() // the old check is out of reach
+    expectClean(log, { http: /404 GET .*\/api\/runs\//, errors: /404/ })
+  })
+
   test('a link to a check this browser did not run says so', async ({ page, log }) => {
     await page.goto('/checks?run=NotThisBrowsersRun01')
     await expect(page.getByRole('heading', { name: 'Check not found' })).toBeVisible()

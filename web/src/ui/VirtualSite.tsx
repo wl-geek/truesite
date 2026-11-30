@@ -280,21 +280,42 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
     }
     turnRef.current = requestAnimationFrame(step)
   }, [])
-  /** Turn to face an element. */
+  /**
+   * Turn to face an element. Turn with device goes off first: the device would otherwise pull the view straight back to
+   * where it points (Wai, 30 Nov). The visitor turns it on again when they want it.
+   */
   const turnTo = useCallback((guid: string) => {
     const w = worldRef.current
     const e = w?.elements.get(guid)
     if (!w || !e) return
+    motionRef.current = null // at once, before the next sensor reading
+    setMotionOn(false)
     const [lo, hi] = e.bbox_m
     turnToward(lookToward(w.eye, [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2]))
   }, [turnToward])
-  // Where the work is overhead (P3, P4) the view opens level, on the code; the coach's button looks up at the work.
+  // Where the work is overhead (P3, P4) the view opens level, on the code, free to look around: a floating guide
+  // points up to the roof until the visitor has looked up there once, or hides it (Wai, 30 Nov: one "look up" button
+  // made the open view feel like a single path). "Take me to the roof" still turns there in one tap.
   const overhead = workIsOverhead(vp)
+  const [onTheWork, setOnTheWork] = useState(!overhead)
+  const [guideHidden, setGuideHidden] = useState(false)
   const startLooking = () => {
     setCoach(false)
     canvasRef.current?.focus({ preventScroll: true, focusVisible: false })
-    if (overhead) turnToward({ yaw: yawOf(vp.look), pitch: (vp.workPitchDeg * Math.PI) / 180 })
   }
+  const lookAtTheWork = () => {
+    startLooking()
+    turnToward({ yaw: yawOf(vp.look), pitch: (vp.workPitchDeg * Math.PI) / 180 })
+  }
+  useEffect(() => {
+    if (onTheWork) return
+    // Looking up at the roof (within 15 degrees of the spot's work) once is enough: the guide has done its job.
+    const target = ((vp.workPitchDeg - 15) * Math.PI) / 180
+    let raf = 0
+    const poll = () => { if (anglesRef.current.pitch >= target) setOnTheWork(true); else raf = requestAnimationFrame(poll) }
+    raf = requestAnimationFrame(poll)
+    return () => cancelAnimationFrame(raf)
+  }, [onTheWork, vp.workPitchDeg])
 
   /** Switches the BIM overlay on: asking for an element's details means wanting to see it in the design. */
   const showOverlay = useCallback(() => {
@@ -616,11 +637,29 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
           <ul>
             <li>Turn on the spot: {touch ? `drag, or switch on Turn with device and turn your ${handheld}` : 'drag, or use the arrow keys'}.</li>
             <li>Switch on <strong>BIM overlay</strong> to see the design over the site, like live AR, then tap an element for its details.</li>
-            <li>{overhead ? 'Look up at the roof' : 'Aim at the work'} and tap <strong>Check as-built</strong>.</li>
+            <li>{overhead ? 'Look up at the roof (an arrow shows the way)' : 'Aim at the work'} and tap <strong>Check as-built</strong>.</li>
             {clutter && <li>This is the cluttered test site: pallets, props, scaffolding and people that the model doesn't have.</li>}
           </ul>
-          <button type="button" className="vs-btn" onClick={startLooking}>{overhead ? 'Look up at the roof' : 'Start looking around'}</button>
+          <div className="vs-coach-actions">
+            <button type="button" className="vs-btn" onClick={startLooking}>Start looking around</button>
+            {overhead && <button type="button" className="vs-btn vs-btn-light" onClick={lookAtTheWork}>Take me to the roof</button>}
+          </div>
         </div>
+      )}
+
+      {overhead && !coach && !onTheWork && !guideHidden && status === 'ready' && !checking && !outcome && (
+        <aside className="vs-guide" aria-label="Guide">
+          <svg className="vs-guide-arrow" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <path d="M24 4 41 22H30v20H18V22H7z" />
+          </svg>
+          <div className="vs-guide-card">
+            <p><strong>The planted defects are up in the roof.</strong> Look up to find them.</p>
+            <div className="vs-guide-actions">
+              <button type="button" className="vs-btn vs-btn-light" onClick={lookAtTheWork}>Take me there</button>
+              <button type="button" className="vs-guide-close" onClick={() => setGuideHidden(true)} aria-label="Hide the guide">×</button>
+            </div>
+          </div>
+        </aside>
       )}
 
       {hover && !element && (

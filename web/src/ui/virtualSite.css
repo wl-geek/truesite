@@ -199,3 +199,31 @@
 .vs-views-done { color: var(--muted); font-weight: 500; }
 @media (max-width: 480px) { .vs-views-name { display: none; } }
 @media (prefers-reduced-motion: reduce) { .vs-spot { transition: none; } }
+
+/* The coach's buttons side by side (they wrap on a narrow screen). */
+.vs-coach-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.vs-coach .vs-btn-light { border-color: var(--line); background: var(--white); color: var(--steel); }
+
+/* P3 and P4: a guide floating at the top of the view, pointing up to the roof where the planted defects are, until the
+   visitor has looked up there once (or hides it). Only the card takes taps; the view around it stays draggable. */
+.vs-guide {
+  position: absolute; top: 72px; left: 50%; z-index: 3; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(380px, calc(100% - 32px)); pointer-events: none;
+}
+.vs-guide-arrow {
+  width: 54px; height: 54px; fill: var(--orange); stroke: var(--white); stroke-width: 2.5; stroke-linejoin: round;
+  filter: drop-shadow(0 6px 10px rgba(11, 31, 51, 0.35)); animation: vs-guide-bob 1.4s ease-in-out infinite;
+}
+@keyframes vs-guide-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.vs-guide-card {
+  pointer-events: auto; display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 10px 28px rgba(11, 31, 51, 0.28); color: var(--ink); font-size: 14.5px; line-height: 1.4; text-align: center;
+}
+.vs-guide-card p { margin: 0; }
+.vs-guide-actions { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.vs-guide-close {
+  min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--steel);
+  font: inherit; font-size: 22px; line-height: 1; cursor: pointer;
+}
+@media (hover: hover) { .vs-guide-close:hover { background: #eef3f8; } }
+@media (prefers-reduced-motion: reduce) { .vs-guide-arrow { animation: none; } }

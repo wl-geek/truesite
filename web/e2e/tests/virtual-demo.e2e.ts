@@ -48,8 +48,8 @@ test.describe('virtual demo', () => {
       await expect(coach).toContainText('drag, or use the arrow keys.')
       await expect(page.locator('canvas.vs-canvas')).toBeFocused() // arrow keys work straight away
 
-      // Where the work is overhead (P3, P4) the view opens on the code: the coach's button looks up at it first.
-      const lookUp = page.getByRole('button', { name: 'Look up at the roof' })
+      // Where the work is overhead (P3, P4) the view opens on the code: Take me to the roof looks up at it first.
+      const lookUp = page.getByRole('button', { name: 'Take me to the roof' })
       if (await lookUp.count()) {
         await lookUp.click()
         await page.waitForTimeout(900) // the eased turn
@@ -185,23 +185,51 @@ test.describe('virtual demo', () => {
     expectClean(log)
   })
 
-  test('P3 opens level, on the code; Look up at the roof turns to the planted defects overhead @handheld', async ({ page, log }) => {
+  test('P3 opens level, on the code, free to look around; a guide points up to the roof until the visitor looks there @handheld', async ({ page, log }) => {
     const marksOf = async () => {
       const answer = page.waitForResponse((r) => r.url().endsWith('/api/check'))
       await runVirtualCheck(page, 'P3')
       return ((await (await answer).json()).result.findings as { name: string }[]).map((f) => f.name)
     }
+    const guide = page.getByRole('complementary', { name: 'Guide' })
     await enterVirtualSite(page, 'P3', { onTheCode: true })
     await expect(page.locator('.vs-coach')).toContainText('a few defects planted in the roof above you')
-    await expect(page.getByRole('button', { name: 'Start looking around' })).toHaveCount(0)
+    await expect(page.locator('.vs-coach')).toContainText('an arrow shows the way')
+    await expect(guide).toHaveCount(0) // not while the coach is up
+    await page.getByRole('button', { name: 'Start looking around' }).click()
+    await expect(page.locator('.vs-coach')).toBeHidden()
+    await expect(guide).toContainText('The planted defects are up in the roof.')
+    await expect(guide.locator('.vs-guide-arrow')).toBeVisible()
     const level = await marksOf() // straight from the opening view: the roof is out of the picture
     expect(level.filter((name) => (FEATURED.P3 as readonly string[]).includes(name)).length).toBeLessThan(FEATURED.P3.length)
+    await expect(guide).toHaveCount(0) // a check is out: the guide steps aside
 
+    // Take me there turns up to the work; the guide is done for this spot.
     await enterVirtualSite(page, 'P3', { onTheCode: true })
-    await page.getByRole('button', { name: 'Look up at the roof' }).click()
-    await expect(page.locator('.vs-coach')).toBeHidden()
+    await page.getByRole('button', { name: 'Start looking around' }).click()
+    await guide.getByRole('button', { name: 'Take me there' }).click()
+    await expect(guide).toHaveCount(0)
     await page.waitForTimeout(900) // the eased turn
     expect(await marksOf()).toEqual(expect.arrayContaining([...FEATURED.P3]))
+    expectClean(log)
+  })
+
+  test('P4: looking up by hand puts the guide away for good, and the guide can be hidden @handheld', async ({ page, log }) => {
+    const guide = page.getByRole('complementary', { name: 'Guide' })
+    await enterVirtualSite(page, 'P4', { onTheCode: true })
+    await page.getByRole('button', { name: 'Start looking around' }).click()
+    await expect(guide).toBeVisible()
+    await page.locator('canvas.vs-canvas').focus()
+    for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp') // up to the roof
+    await expect(guide).toHaveCount(0)
+    for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowDown') // and back down: it has done its job
+    await page.waitForTimeout(400)
+    await expect(guide).toHaveCount(0)
+
+    await enterVirtualSite(page, 'P4', { onTheCode: true })
+    await page.getByRole('button', { name: 'Start looking around' }).click()
+    await guide.getByRole('button', { name: 'Hide the guide' }).click()
+    await expect(guide).toHaveCount(0)
     expectClean(log)
   })
 
@@ -482,6 +510,29 @@ test.describe('virtual demo', () => {
     await turn.tap()
     await expect(turn).not.toBeChecked()
     await expect.poll(() => switchLook(turn)).toEqual(off)
+    expectClean(log)
+  })
+
+  test('picking a finding turns to it and switches Turn with device off, so the device does not pull the view back @handheld', async ({ page, isMobile, log }) => {
+    test.skip(!isMobile, 'touch devices only')
+    await motionAccess(page, 'granted')
+    await stubGeminiFindsPlanted(page)
+    await enterVirtualSite(page, 'P1')
+    const turn = page.getByRole('switch', { name: 'Turn with device' })
+    await turn.tap()
+    await expect(turn).toBeChecked()
+    await runVirtualCheck(page, 'P1')
+    const results = page.getByRole('complementary', { name: 'Check results' })
+    await results.getByRole('list', { name: 'Possible deviations' }).getByRole('listitem').first().locator('.finding-main').click()
+    await expect(page.locator('aside.element-panel')).toBeVisible()
+    await expect(turn).not.toBeChecked()
+    // Turn to element in the details does the same (on a tablet: a phone's details sheet covers the switches).
+    if ((page.viewportSize()?.width ?? 0) >= 700) {
+      await turn.tap()
+      await expect(turn).toBeChecked()
+      await page.locator('aside.element-panel').getByRole('button', { name: 'Turn to element' }).click()
+      await expect(turn).not.toBeChecked()
+    }
     expectClean(log)
   })
 
