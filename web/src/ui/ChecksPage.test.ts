@@ -53,6 +53,20 @@ describe('ChecksPage', () => {
     expect(html).toContain('id="finding-3"')
   })
 
+  it("without Gemini's box, the crop shows where the design puts the element, outlined dashed and labelled", () => {
+    const html = card({ f: finding({ evidence_box: null }), designBox: [300, 400, 600, 500] })
+    expect(html).toContain('class="fcard-crop"')
+    expect(html).toContain('class="fcard-crop-box fcard-crop-design"')
+    expect(text(html)).toContain('Design')
+    expect(html).not.toContain('No box')
+    // Gemini's own box wins when there is one.
+    const own = card({ designBox: [300, 400, 600, 500] })
+    expect(own).toContain('class="fcard-crop-box"')
+    expect(own).not.toContain('fcard-crop-design')
+    // Neither: a quiet empty tile.
+    expect(card({ f: finding({ evidence_box: null }) })).toContain('fcard-crop-none')
+  })
+
   it('shows a decision with its time and Undo decision, and no Draft issue once dismissed', () => {
     const at = new Date(2026, 10, 25, 14, 35).toISOString()
     const confirmed = text(card({ review: { decision: 'confirmed', at } }))
