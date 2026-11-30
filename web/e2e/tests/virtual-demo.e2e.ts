@@ -145,7 +145,7 @@ test.describe('virtual demo', () => {
     const name = (await first.locator('.finding-text strong').textContent())!
     await first.locator('.finding-main').click()
     await expect(panel.locator('h2')).toHaveText(name)
-    await expect(page.getByRole('switch', { name: 'BIM overlay' })).toBeChecked() // picking a finding shows the design
+    await expect(page.getByRole('switch', { name: 'BIM overlay' })).not.toBeChecked() // only its switch turns the design on
     const result = panel.getByRole('region', { name: 'As-built check result' })
     await expect(result).toContainText('Why it matters:')
     await expect(panel.locator('.ep-planted')).toContainText('Planted in this demo:')
@@ -510,6 +510,40 @@ test.describe('virtual demo', () => {
     await turn.tap()
     await expect(turn).not.toBeChecked()
     await expect.poll(() => switchLook(turn)).toEqual(off)
+    expectClean(log)
+  })
+
+  test('the BIM overlay stays off after a check, and a second check\'s photo has none of the first check\'s ghosts', async ({ page, log }) => {
+    await recordCheckUploads(page)
+    await stubGeminiFindsPlanted(page)
+    await enterVirtualSite(page, 'P1')
+    await page.getByRole('button', { name: 'Start looking around' }).click()
+    const overlay = page.getByRole('switch', { name: 'BIM overlay' })
+    await runVirtualCheck(page, 'P1')
+    await expect(page.locator('aside[data-check="final"]')).toBeVisible()
+    await expect(overlay).not.toBeChecked() // the results open; the design stays off until its switch
+    await overlay.click() // on: the findings' design ghosts show
+    await page.getByRole('complementary', { name: 'Check results' }).getByRole('button', { name: 'Hide results' }).click()
+    await page.getByRole('button', { name: 'Check as-built' }).click()
+    await expect(page.locator('aside[data-check="final"]')).toBeVisible({ timeout: 60_000 })
+    // Orange and red pixels in each photo sent: the second (with the ghosts on screen) has no more than the first.
+    const warm = await page.evaluate(async () => {
+      const forms = (window as unknown as { __checkUploads: FormData[] }).__checkUploads
+      const out: number[] = []
+      for (const form of forms) {
+        const bmp = await createImageBitmap(form.get('photo') as Blob)
+        const c = new OffscreenCanvas(bmp.width, bmp.height)
+        const g = c.getContext('2d')!
+        g.drawImage(bmp, 0, 0)
+        const d = g.getImageData(0, 0, bmp.width, bmp.height).data
+        let n = 0
+        for (let i = 0; i < d.length; i += 4) if (d[i] - d[i + 2] > 60 && d[i] - d[i + 1] > 35) n++
+        out.push(n)
+      }
+      return out
+    })
+    expect(warm).toHaveLength(2)
+    expect(warm[1], `warm pixels: first photo ${warm[0]}, second ${warm[1]}`).toBeLessThan(warm[0] * 1.2 + 2000)
     expectClean(log)
   })
 
