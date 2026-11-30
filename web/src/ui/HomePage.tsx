@@ -50,10 +50,10 @@ export function HomePage() {
                 <span className="home-cta-note">The quickest way to try it&nbsp;· <span className="nowrap">no printing, no site visit</span></span>
               </div>
             </div>
-            <a href="/#demo" className="home-watch" onClick={jumpTo('demo')}><Icon name="play" />Watch the demo video (3:15)</a>
+            <a href="/#demo" className="home-watch" onClick={jumpTo('demo')}><Icon name="play" />Watch the demo video (3:30)</a>
             <ul className="home-proof" aria-label="Highlights">
               <li><Icon name="check" />No app to install</li>
-              <li><Icon name="check" />Made for smartphones</li>
+              <li><Icon name="check" />Made for tablets and phones</li>
               <li><Icon name="check" />Gemini on Google Cloud</li>
             </ul>
           </div>
@@ -69,7 +69,7 @@ export function HomePage() {
       <section id="demo" className="home-section home-wrap" aria-labelledby="demo-title">
         <div className="home-section-head">
           <div>
-            <p className="home-kicker">Demo video · 3:15</p>
+            <p className="home-kicker">Demo video · 3:30</p>
             <h2 id="demo-title">TrueSite, end to end</h2>
             <p className="home-sub">
               Real footage from our iPhone field test on 17 October, then a live Gemini check in the virtual demo.
@@ -84,7 +84,7 @@ export function HomePage() {
           <a className="btn" href="/media/TrueSite-deck.pdf" download><Icon name="download" />Download the pitch deck</a>
           <span>PDF · 15 slides: the problem, the product, the architecture and the business case</span>
           <a className="btn btn-youtube" href={DEMO_YOUTUBE_URL} target="_blank" rel="noopener noreferrer"><Icon name="play" />Watch the demo on YouTube</a>
-          <span>The same 3:15 video, public on YouTube</span>
+          <span>The same 3:30 video, public on YouTube</span>
         </div>
       </section>
 
@@ -126,7 +126,7 @@ export function HomePage() {
             </div>
           </div>
           <p className="home-device"><Icon name="phone" />
-            <span><strong>Made for smartphones.</strong> Use your phone for the best experience; a tablet works too.</span>
+            <span><strong>Made for tablets and phones.</strong> An iPad gives the biggest view; a phone works too.</span>
           </p>
 
           <div className="live-onsite">
