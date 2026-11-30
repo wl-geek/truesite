@@ -524,3 +524,104 @@ def test_the_rebuilt_summary_names_each_flag_and_counts_what_cannot_be_judged() 
                     "1 element can't be judged from this photo. The rest match the design.")
     assert verify.summary_after_second_look([{"mark": 2, "status": "present_ok"}], {}) == (
         "After a close-up second look, every element in view matches the design.")
+
+
+# 30 Nov, Wai on the iPad (cluttered site, turned views): the close-up threw away right first looks. Column B2, built
+# 60 cm off and called "moved" by the first look, became "can't judge" because its close-up, cropped on the design
+# outline, found the outline empty ("missing"); the edge protection's flag was cleared by one close-up.
+def test_a_column_called_moved_stays_flagged_when_its_close_up_finds_the_outline_empty() -> None:
+    changed, note = verify.merge(finding(1, "misplaced"), verdict("missing"), "both", ifc_class="IfcColumn")
+    assert changed is None and note == "misplaced kept (missing 0.90)"
+    changed, _ = verify.merge(finding(1, "missing"), verdict("misplaced"), "both", ifc_class="IfcColumn")
+    assert changed is None  # both say the column is not at its outline
+    # On other elements the two claims still disagree (a beam "moved" is usually the overlay's alignment error).
+    assert verify.merge(finding(1, "misplaced"), verdict("missing"), "both", ifc_class="IfcBeam")[0]["status"] == "cannot_judge"
+
+
+def test_a_close_up_clears_a_flag_only_when_it_is_quite_sure() -> None:
+    # Every correct clear in the 80 logged checks of 29 Nov had a close-up at 0.85 or more.
+    assert verify.merge(finding(1, "missing"), verdict("present_ok", 0.8), "both")[0] is None
+    assert verify.merge(finding(1, "missing"), verdict("present_ok", 0.85), "both")[0]["status"] == "present_ok"
+
+
+def test_a_guardrail_or_column_flag_is_cleared_only_when_a_wider_close_up_agrees() -> None:
+    def merged(ifc_class: str, confirm: dict | None) -> tuple[dict | None, str]:
+        return verify.merge(finding(1, "missing"), verdict("present_ok", 0.95), "both", ifc_class=ifc_class,
+                            confirm=confirm, clear_confirm=True)
+
+    for cls in ("IfcRailing", "IfcColumn"):
+        assert merged(cls, verdict("present_ok", 0.9))[0]["status"] == "present_ok"
+        for confirm, why in ((None, "no second close-up"), (verdict("missing"), "missing 0.90"),
+                             (verdict("present_ok", 0.7), "present_ok 0.70")):
+            changed, note = merged(cls, confirm)
+            assert changed is None and note == f"missing kept (present_ok 0.95, not confirmed: {why})"
+    # Other elements: one sure close-up still clears a flag, as measured.
+    assert verify.merge(finding(1, "missing"), verdict("present_ok", 0.95), "both", ifc_class="IfcMember")[0]["status"] == "present_ok"
+
+
+def test_a_close_up_alone_never_raises_a_footing() -> None:
+    # A pad footing is a slab at ground level: twice on 30 Nov and twice in the logged sweeps a close-up called one
+    # missing that was there. A footing is flagged only when the first look flags it.
+    for before in ("present_ok", "cannot_judge"):
+        assert verify.merge(finding(1, before), verdict("missing", 0.95), "both", ifc_class="IfcFooting",
+                            confirm=verdict("missing", 0.95), need_confirm=True)[0] is None
+
+
+def test_a_column_flag_that_a_quiet_close_up_would_clear_gets_a_wider_look_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The column's close-up starts before the first pass answers; once the first pass flags it, the wider look runs.
+    asked: list[tuple[int, bool]] = []
+    lock = threading.Lock()
+
+    def fake_ask(client: object, request: dict) -> dict:
+        with lock:  # each mark's first call is its close-up, a second call the wider look
+            wide = any(m == request["mark"] for m, _ in asked)
+            asked.append((request["mark"], wide))
+        status = "missing" if wide else "present_ok"
+        return {"result": verdict(status, 0.95), "usage": {"prompt_tokens": 1, "output_tokens": 1, "thought_tokens": 0,
+                                                            "total_tokens": 2, "cost_usd_est": 0.001}}
+
+    def fake_request(mark: int, task: dict, *crops: object, **kwargs: object) -> dict:
+        return {"mark": mark}
+
+    ctx = _with_columns()
+    monkeypatch.setattr(verify, "_ask", fake_ask)
+    monkeypatch.setattr(verify, "build_verify_request", fake_request)
+
+    def first() -> dict:
+        time.sleep(0.2)  # the column's close-up is back before the first pass
+        return {"result": {"findings": [finding(m, "misplaced" if m == 5 else "present_ok") for m in (1, 2, 3, 4, 5, 6)]},
+                "usage": {}}
+
+    out, _usage, notes = verify.checked(first, JPEG, PNG, None, ctx, client=object(),
+                                        settings=VerifySettings(columns=4, critical_guard=True, grace_ms=3000))
+    statuses = {f["mark"]: f["status"] for f in out["result"]["findings"]}
+    assert statuses[5] == "misplaced"  # the wider look disagrees with the close-up: the first look's flag stands
+    assert (5, True) in asked
+    assert any(n == "verify: mark 5 RC column B2: misplaced kept (present_ok 0.95, not confirmed: missing 0.95)" for n in notes)
+
+
+def test_the_critical_guard_setting_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert VerifySettings().critical_guard is False
+    monkeypatch.setenv("VERIFY_CRITICAL_GUARD", "1")
+    assert VerifySettings.from_env().critical_guard is True
+
+
+def test_with_the_guard_a_column_or_guardrail_flag_whose_close_up_failed_stands_at_low_confidence() -> None:
+    # 30 Nov, Gemini slow: B2's close-up timed out twice and two looks turned the right flag into "can't judge".
+    ctx = _with_columns()
+    first = [finding(1, "present_ok"), finding(2, "missing", 0.9), finding(3, "present_ok"), finding(4, "present_ok"),
+             finding(5, "misplaced", 0.95), finding(6, "present_ok")]
+    client = Scripted(first, {2: ValueError("boom"), 5: ValueError("boom"), 3: verdict("present_ok"), 4: verdict("present_ok"),
+                              6: verdict("present_ok")})
+    out, _usage, notes = verify.checked(lambda: gemini_first_pass(client, ctx), JPEG, PNG, JPEG, ctx, client=client,
+                                        settings=VerifySettings(two_looks=True, critical_guard=True, columns=4, grace_ms=3000))
+    found = {f["mark"]: f for f in out["result"]["findings"]}
+    assert found[5]["status"] == "misplaced" and found[5]["confidence"] == 0.55  # the column's flag stands, low
+    assert found[5]["explanation"].endswith("The closer look did not finish: check it on site.")
+    assert found[2]["status"] == "cannot_judge"  # mark 2 is a door: as before, one look is not enough
+    assert any(n.endswith("misplaced kept at low confidence (no closer look)") for n in notes)
+
+
+def gemini_first_pass(client: "Scripted", ctx: CheckContext) -> dict:
+    from app import gemini_client
+    return gemini_client.check_asbuilt(JPEG, PNG, ctx.model_dump(mode="json"), overlay_jpeg=JPEG, client=client)
