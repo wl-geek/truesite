@@ -144,7 +144,7 @@ Rebuild the site model from `bim/truesite_bim/site.py` with `make models`.
 |---|---|---|
 | BIM pipeline (pytest) | `cd bim && uv run pytest -q` | 88 passed |
 | Server (pytest, Gemini mocked) | `cd server && uv run pytest -q` | 667 passed, 11 skipped (they need the Firestore emulator) |
-| Web (vitest) and types | `cd web && npx vitest run && npx tsc -b` | 664 passed; `tsc -b` clean |
+| Web (vitest) and types | `cd web && npx vitest run && npx tsc -b` | 665 passed; `tsc -b` clean |
 | End to end (Playwright) | in `web/e2e`, below | 211 passed, 5 skipped (desktop, iPad, iPhone, limits, live AR) |
 
 `make test` runs the first three. No suite calls live Gemini.

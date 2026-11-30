@@ -176,6 +176,9 @@
 .fcard-crop-box { position: absolute; border: 2px solid var(--orange); border-radius: 3px; box-shadow: 0 0 0 1px rgba(11, 31, 51, 0.45); }
 .fcard-crop-dashed { border-style: dashed; border-color: var(--ink); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); }
 .fcard-crop-none { display: grid; place-items: center; color: var(--muted); font-size: 12px; font-weight: 700; }
+/* Where the design puts an element Gemini gave no box for: its outline, dashed, with a small label. */
+.fcard-crop-design { border-style: dashed; }
+.fcard-crop-tag { position: absolute; left: 4px; bottom: 4px; padding: 1px 5px; border-radius: 4px; background: rgba(11, 31, 51, 0.78); color: #fff; font-size: 10px; font-weight: 700; line-height: 1.4; }
 .fcard-body { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .fcard-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-size: 16px; line-height: 1.25; }
 .fcard-title strong { min-width: 0; overflow-wrap: anywhere; }

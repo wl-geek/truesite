@@ -420,6 +420,7 @@ function CheckDetail({ runId }: { runId: string }) {
     onDecide: (d: ReviewDecision | null) => void decide(f, d),
     onDraft: quality === null ? () => setDraftFor(f) : undefined, issueSaved: savedMarks.has(f.mark), by: offline ? 'Stand-in' : 'Gemini',
     views: views[String(f.mark)] ?? null,
+    designBox: run.context.visible?.find((v) => v.mark === f.mark)?.box ?? null,
   })
 
   return (
@@ -558,12 +559,17 @@ function ImageSlot({ state, what }: { state: string | null | undefined; what: st
 }
 
 /** The photo around a finding's evidence box, with the box drawn on it. */
-function EvidenceCrop({ url, box, aspect, dashed = false }: { url: string; box: Box; aspect: number; dashed?: boolean }) {
+/**
+ * The photo around a finding. Gemini's own box is drawn solid; without one, `design` draws the element's design outline
+ * from the same viewpoint (dashed, labelled), so a missing element still shows where it should stand.
+ */
+function EvidenceCrop({ url, box, aspect, dashed = false, design = false }: { url: string; box: Box; aspect: number; dashed?: boolean; design?: boolean }) {
   const c = cropFor(box, aspect)
   return (
     <span className="fcard-crop" aria-hidden="true">
       <img src={url} alt="" style={c.img} />
-      <span className={`fcard-crop-box${dashed ? ' fcard-crop-dashed' : ''}`} style={c.box} />
+      <span className={`fcard-crop-box${dashed ? ' fcard-crop-dashed' : ''}${design ? ' fcard-crop-design' : ''}`} style={c.box} />
+      {design && <span className="fcard-crop-tag">Design</span>}
     </span>
   )
 }
@@ -580,9 +586,11 @@ type FindingCardProps = {
   by?: string
   /** What this session's checks from other viewpoints said about the same element. */
   views?: MarkViews | null
+  /** The element's design outline in the photo (the check's numbered mark), for a crop when Gemini gave no box. */
+  designBox?: Box | null
 }
 
-export function FindingCard({ f, element, photoUrl, aspect, selected, onSelect, review, busy, error, onDecide, onDraft, issueSaved, by = 'Gemini', views = null }: FindingCardProps) {
+export function FindingCard({ f, element, photoUrl, aspect, selected, onSelect, review, busy, error, onDecide, onDraft, issueSaved, by = 'Gemini', views = null, designBox = null }: FindingCardProps) {
   const flagged = isFlagged(f)
   const note = views ? viewsNote(views) : null
   const why = whyItMatters(f)
@@ -598,7 +606,9 @@ export function FindingCard({ f, element, photoUrl, aspect, selected, onSelect, 
       <button type="button" className="fcard-main" onClick={onSelect} aria-pressed={selected}>
         {f.evidence_box && photoUrl && aspect
           ? <EvidenceCrop url={photoUrl} box={f.evidence_box} aspect={aspect} />
-          : <span className="fcard-crop fcard-crop-none" aria-hidden="true">{f.evidence_box ? '' : 'No box'}</span>}
+          : designBox && photoUrl && aspect
+            ? <EvidenceCrop url={photoUrl} box={designBox} aspect={aspect} design />
+            : <span className="fcard-crop fcard-crop-none" aria-hidden="true" />}
         <span className="fcard-body">
           <span className="fcard-title">
             <span className="mark-dot">{f.mark}</span>
