@@ -280,11 +280,16 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
     }
     turnRef.current = requestAnimationFrame(step)
   }, [])
-  /** Turn to face an element. */
+  /**
+   * Turn to face an element. Turn with device goes off first: the device would otherwise pull the view straight back to
+   * where it points (Wai, 30 Nov). The visitor turns it on again when they want it.
+   */
   const turnTo = useCallback((guid: string) => {
     const w = worldRef.current
     const e = w?.elements.get(guid)
     if (!w || !e) return
+    motionRef.current = null // at once, before the next sensor reading
+    setMotionOn(false)
     const [lo, hi] = e.bbox_m
     turnToward(lookToward(w.eye, [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2]))
   }, [turnToward])

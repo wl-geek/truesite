@@ -485,6 +485,29 @@ test.describe('virtual demo', () => {
     expectClean(log)
   })
 
+  test('picking a finding turns to it and switches Turn with device off, so the device does not pull the view back @handheld', async ({ page, isMobile, log }) => {
+    test.skip(!isMobile, 'touch devices only')
+    await motionAccess(page, 'granted')
+    await stubGeminiFindsPlanted(page)
+    await enterVirtualSite(page, 'P1')
+    const turn = page.getByRole('switch', { name: 'Turn with device' })
+    await turn.tap()
+    await expect(turn).toBeChecked()
+    await runVirtualCheck(page, 'P1')
+    const results = page.getByRole('complementary', { name: 'Check results' })
+    await results.getByRole('list', { name: 'Possible deviations' }).getByRole('listitem').first().locator('.finding-main').click()
+    await expect(page.locator('aside.element-panel')).toBeVisible()
+    await expect(turn).not.toBeChecked()
+    // Turn to element in the details does the same (on a tablet: a phone's details sheet covers the switches).
+    if ((page.viewportSize()?.width ?? 0) >= 700) {
+      await turn.tap()
+      await expect(turn).toBeChecked()
+      await page.locator('aside.element-panel').getByRole('button', { name: 'Turn to element' }).click()
+      await expect(turn).not.toBeChecked()
+    }
+    expectClean(log)
+  })
+
   test('Turn with device stays off when motion access is refused, and says to drag instead @handheld', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'touch devices only')
     await motionAccess(page, 'denied')
