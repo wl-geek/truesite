@@ -245,6 +245,9 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
     if (size.x !== cssW || size.y !== cssH) w.renderer.setSize(cssW, cssH, false)
     fit(w, cssW, cssH, insetRef.current)
     aim(w)
+    // The design ghosts of the findings (sim/findings3d.ts) are the BIM design too: they show only with the overlay on.
+    const ghosts = w.world.getObjectByName('design-ghosts')
+    if (ghosts) ghosts.visible = showDesignRef.current
     w.renderer.clear()
     w.renderer.render(w.world, w.camera)
     if (showDesignRef.current) {
@@ -317,28 +320,21 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
     return () => cancelAnimationFrame(raf)
   }, [onTheWork, vp.workPitchDeg])
 
-  /** Switches the BIM overlay on: asking for an element's details means wanting to see it in the design. */
-  const showOverlay = useCallback(() => {
-    if (showDesignRef.current) return
-    showDesignRef.current = true
-    setShowDesign(true)
-    dirty.current = true
-  }, [])
-
-  /** The finding's element: its details (and result) open, the view turns to it unless it was tapped in the view. */
+  /**
+   * The finding's element: its details (and result) open, the view turns to it unless it was tapped in the view. The
+   * BIM overlay stays as the visitor set it: only its switch turns it on (Wai, 30 Nov).
+   */
   const selectFinding = useCallback((f: Finding, turn: boolean) => {
     setSelectedMark(f.mark)
     setSelected(f.guid)
-    showOverlay()
     if (turn) turnTo(f.guid)
-  }, [turnTo, showOverlay])
+  }, [turnTo])
   const findingFor = useCallback((guid: string | null) => outcome?.result.findings.find((f) => f.guid === guid) ?? null, [outcome])
   // Saved issues are shared with the 3D model: the same browser session reads the same list.
   const { issues, add: addIssue } = useSavedIssues(PROJECT_ID)
   const savedGuids = useMemo(() => new Set(issues.map((i) => i.guid)), [issues])
   const selectIssue = (i: { guid: string }) => {
     setSelected(i.guid)
-    showOverlay()
     setSelectedMark(findingFor(i.guid)?.mark ?? null)
     turnTo(i.guid)
   }
@@ -536,6 +532,10 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
     setCheckFailed(false)
     setCoach(false)
     const previous = outcome
+    // The photo is of the site alone: the last check's design ghosts and red tints come off first (they used to be in
+    // the next check's photo, as if they were built).
+    unmarkRef.current?.()
+    unmarkRef.current = null
     let photoUrl: string | null = null
     let renderUrl: string | null = null
     let shownFirstLook = false
@@ -594,6 +594,7 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
       } else {
         setNotice(checkErrorMessage(toCheckError(e)))
         setCheckFailed(true)
+        if (previous) unmarkRef.current = markFindings(w.world, w.design, w.asBuilt, previous.result.findings) // still shown
       }
     } finally {
       setChecking(false)
