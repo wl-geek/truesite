@@ -3,8 +3,9 @@
 // ground and a building 2.5 m behind the code looks as if it floats in front of the camera.
 // On a wall sheet it also marks the floor point below the code and the spot to stand on (STAND_BACK_M in front).
 // Life size only: a desk sheet's 1:100 model stands on the printed page, which is all the ground it needs.
-// The printed sheet itself hides what is behind it: an invisible patch the size of the sheet writes depth first, so grid
-// lines on the floor beyond a wall code (and the model behind the paper) never draw across the code (Wai, 30 Nov).
+// The printed sheet hides the grid behind it: an invisible patch the size of the sheet writes depth after the model and
+// before the grid, so grid lines on the floor beyond a wall code never draw across the code (Wai, 30 Nov), while the
+// model still draws in full: a column swung past the paper is never cut off by it (Wai's park take, 30 Nov evening).
 // Everything lives on EDGE_LAYER, so it never reaches the ID buffer, the design render or a tap on the model.
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, ShaderMaterial, type Material } from 'three'
 import type { Anchor } from '../api/types'
@@ -33,6 +34,12 @@ export type GridPlan = {
  * the check bar below it (site-P*.pdf), so a bit more below than above, and the page's width either side.
  */
 const SHEET = { half: 0.7, above: 0.65, below: 1.3 }
+
+/**
+ * When the sheet mask draws: after the translucent model (render order 0) and before the grid lines (1 to 3). As a
+ * transparent material it sorts with them, and the model's opaque edges draw before every transparent part.
+ */
+export const SHEET_MASK_ORDER = 0.5
 
 /** The grid for one anchor: around the building's footprint `box` ([minX, minY, maxX, maxY]) and the viewer's spot. */
 export function planGrid(anchor: Pick<Anchor, 'position_m' | 'normal'> & Partial<Pick<Anchor, 'up' | 'qr_size_m'>>,
@@ -148,15 +155,15 @@ export function makeGroundGrid(plan: GridPlan): Group & { dispose(): void } {
   return group
 }
 
-/** The sheet as depth only: drawn first and invisible, it keeps everything behind the paper from drawing over it. */
+/** The sheet as depth only: invisible, it keeps the grid behind the paper from drawing over it. The model is already drawn. */
 function sheetMask(corners: [number, number, number][]): Mesh {
   const [a, b, c, d] = corners
   const geo = new BufferGeometry()
   geo.setAttribute('position', new Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3))
-  const mesh = new Mesh(geo, new MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: DoubleSide }))
+  const mesh = new Mesh(geo, new MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: DoubleSide }))
   mesh.name = 'sheet-mask'
   mesh.layers.set(EDGE_LAYER)
-  mesh.renderOrder = -1
+  mesh.renderOrder = SHEET_MASK_ORDER
   mesh.frustumCulled = false
   return mesh
 }

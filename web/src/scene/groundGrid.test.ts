@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gridSegments, gridWanted, makeGroundGrid, planGrid, STAND_BACK_M, strips } from './groundGrid'
+import { gridSegments, gridWanted, makeGroundGrid, planGrid, SHEET_MASK_ORDER, STAND_BACK_M, strips } from './groundGrid'
 import { EDGE_LAYER } from './overlay'
 
 const BOX = [0, 0, 18, 12] as const
@@ -45,7 +45,7 @@ describe('ground grid', () => {
     grid.dispose()
   })
 
-  it('the printed sheet hides what is behind it: a depth-only patch around a wall code, on the edge layer, drawn first', () => {
+  it('the printed sheet hides the grid behind it, not the model: a depth-only patch around a wall code, drawn between the two', () => {
     const plan = planGrid({ ...P1, up: [0, 0, 1], qr_size_m: 0.16 }, BOX)
     expect(plan.sheet).not.toBeNull()
     const xs = plan.sheet!.map((p) => p[0])
@@ -56,10 +56,16 @@ describe('ground grid', () => {
     expect(Math.max(...zs)).toBeCloseTo(1.4 + 0.104) // a little above the code ...
     expect(Math.min(...zs)).toBeCloseTo(1.4 - 0.208) // ... and the notes and check bar below it
     const grid = makeGroundGrid(plan)
-    const mask = grid.children.find((c) => c.name === 'sheet-mask') as unknown as { material: { colorWrite: boolean; depthWrite: boolean }; renderOrder: number; layers: { mask: number } }
+    const mask = grid.children.find((c) => c.name === 'sheet-mask') as unknown as { material: { colorWrite: boolean; depthWrite: boolean; transparent: boolean }; renderOrder: number; layers: { mask: number } }
     expect(mask.material.colorWrite).toBe(false)
     expect(mask.material.depthWrite).toBe(true)
-    expect(mask.renderOrder).toBeLessThan(0)
+    // Sorted with the translucent model and the grid (three.js draws transparent parts by render order): after the
+    // model, so a column swung past the paper is never cut off, and before every grid line, so none crosses the code.
+    expect(mask.material.transparent).toBe(true)
+    expect(mask.renderOrder).toBe(SHEET_MASK_ORDER)
+    expect(SHEET_MASK_ORDER).toBeGreaterThan(0)
+    const lines = grid.children.filter((c) => c.name !== 'sheet-mask')
+    expect(Math.min(...lines.map((c) => c.renderOrder))).toBeGreaterThan(SHEET_MASK_ORDER)
     expect(mask.layers.mask).toBe(1 << EDGE_LAYER) // never in the ID buffer, the design render or a tap
     grid.dispose()
     expect(planGrid({ ...FLAT, up: [0, 1, 0], qr_size_m: 0.062 }, BOX).sheet).toBeNull() // a desk sheet: nothing behind it

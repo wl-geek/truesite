@@ -1,6 +1,7 @@
 import { BoxGeometry, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { buildLoadedModel } from './loadModel'
+import { SHEET_MASK_ORDER } from './groundGrid'
 import { applyConstructionLook, layerOf, layerOpacity, viewNote } from './look'
 import { KIND_COLOURS, type Paint } from './palette'
 
@@ -169,6 +170,18 @@ describe('construction look (mutation-tested)', () => {
     expect(a.transparent).toBe(true)
     expect(a.depthWrite).toBe(false) // see-through structure must not hide what is behind it
     expect((mesh(m, BAR).material as MeshBasicMaterial).depthWrite).toBe(true) // solid rebar does
+    look.dispose()
+  })
+
+  it('draws before the wall sheet\'s mask, so the paper never cuts the model off (only the grid behind it)', () => {
+    const m = model4()
+    const look = applyConstructionLook(m, (g) => classes[g], 3)
+    for (const name of [COL, COL2, BAR, DOOR]) {
+      const part = mesh(m, name)
+      // Translucent parts sort by render order with the mask; opaque ones (the edges) draw before every translucent part.
+      expect(part.renderOrder, name).toBeLessThan(SHEET_MASK_ORDER)
+      for (const e of edgesOf(part)) expect(!(e.material as LineBasicMaterial).transparent || e.renderOrder < SHEET_MASK_ORDER).toBe(true)
+    }
     look.dispose()
   })
 
