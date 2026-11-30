@@ -213,12 +213,15 @@ deploy() {
   # What a plain deploy runs, as measured on 29 Nov (two-looks-2026-11-29.md): a flag is shown only when two looks
   # support it, the largest columns in view get a close-up of their own, and a slow close-up is asked a second time.
   # About 20 Gemini calls and US$0.07 a check; three checks at the same moment were not rate limited.
+  # And since 30 Nov (VERIFY_CRITICAL_GUARD): on guardrails and columns a first-look flag is cleared only when two
+  # close-ups agree, and stands at low confidence when its close-up timed out (Gemini slow), instead of vanishing.
   local VERIFY_CONFIRM="${VERIFY_CONFIRM:-1}" VERIFY_COLUMNS="${VERIFY_COLUMNS:-4}" VERIFY_TWO_LOOKS="${VERIFY_TWO_LOOKS:-1}"
+  local VERIFY_CRITICAL_GUARD="${VERIFY_CRITICAL_GUARD:-1}"
   local VERIFY_HEDGE_MS="${VERIFY_HEDGE_MS:-4000}" VERIFY_GRACE_MS="${VERIFY_GRACE_MS:-10000}" VERIFY_MAX_QUIET="${VERIFY_MAX_QUIET:-20}"
   local name
   for name in VERIFY_MODEL VERIFY_TIMEOUT_MS VERIFY_GRACE_MS VERIFY_MAX_QUIET VERIFY_MAX_LATE VERIFY_WORKERS \
               VERIFY_PHOTO_RESOLUTION VERIFY_SCOPE VERIFY_CONFIRM VERIFY_SCENE VERIFY_SCENE_WAIT_MS VERIFY_HEDGE_MS \
-              VERIFY_COLUMNS VERIFY_TWO_LOOKS; do
+              VERIFY_COLUMNS VERIFY_TWO_LOOKS VERIFY_CRITICAL_GUARD; do
     [ -z "${!name:-}" ] || env="$env,$name=${!name}"
   done
   env="$env,APP_VERSION=$(app_version)"

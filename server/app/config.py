@@ -159,6 +159,9 @@ class VerifySettings:
     # A flag is shown only when two looks support it: one whose close-up failed or ran out of time becomes
     # "can't judge" with the reason.
     two_looks: bool = False
+    # On a guardrail or a column (verify.CRITICAL_CLASSES) a first-look flag is not lost to one close-up: clearing it
+    # takes a second, wider close-up that agrees, and a flag whose close-up failed stands at low confidence.
+    critical_guard: bool = False
     # First list what is on site but not in the design (app/scene.py) and tell each close-up what stands at its
     # element; the close-ups wait at most scene_wait_ms for that list.
     scene: bool = False
@@ -184,6 +187,7 @@ class VerifySettings:
             confirm=_flag("VERIFY_CONFIRM"),
             columns=max(0, _int("VERIFY_COLUMNS", d.columns)),
             two_looks=_flag("VERIFY_TWO_LOOKS"),
+            critical_guard=_flag("VERIFY_CRITICAL_GUARD"),
             scene=_flag("VERIFY_SCENE"),
             scene_wait_ms=max(0, _int("VERIFY_SCENE_WAIT_MS", d.scene_wait_ms)),
             hedge_ms=max(0, _int("VERIFY_HEDGE_MS", d.hedge_ms)),

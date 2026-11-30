@@ -12,9 +12,11 @@ Once the first pass has answered, the stage waits at most VerifySettings.grace_m
 that fails or is not back by then leaves its mark as the first pass said. The images are decoded once per check, and
 each check logs where its time went ("verify timing", also the last of its warnings).
 How a verdict changes a mark is in `merge`:
-- a flag is removed when the close-up is sure the element fits its outline;
-- a flag becomes "can't judge" when the close-up sees a different problem (moved against missing, say);
-- a passed or unjudged mark becomes missing when the close-up is sure its outline is empty.
+- a flag is removed when the close-up is sure (0.85) the element fits its outline; on a guardrail or a column, only
+  when a second, wider close-up agrees (VERIFY_CRITICAL_GUARD);
+- a flag becomes "can't judge" when the close-up sees a different problem (moved against missing, say), except on a
+  column, where both mean "not at its outline";
+- a passed or unjudged mark becomes missing when the close-up is sure its outline is empty (never a footing).
 Off unless CHECK_VERIFY=1 (config.Settings.check_verify); tuned by config.VerifySettings (VERIFY_* variables).
 """
 from __future__ import annotations
@@ -53,13 +55,24 @@ CROP_LONG_SIDE = 768
 RESOLUTION = types.PartMediaResolution(level=types.PartMediaResolutionLevel.MEDIA_RESOLUTION_HIGH)  # photo crops
 RENDER_RESOLUTION = types.PartMediaResolution(level=types.PartMediaResolutionLevel.MEDIA_RESOLUTION_MEDIUM)  # finding the mark
 PHOTO_RESOLUTIONS = {"high": RESOLUTION, "medium": RENDER_RESOLUTION}
-# How sure a verdict must be to change the first pass: removing a flag (downgrade) or adding one (upgrade).
-DOWNGRADE_CONFIDENCE = 0.6
+# How sure a verdict must be to change the first pass: removing a flag (downgrade) or adding one (upgrade). Every
+# correct removal in the 80 logged checks of 29 Nov came from a close-up at 0.85 or more (94 of 94); at 0.6 a close-up
+# fooled by site clutter could clear a real defect (30 Nov, the edge protection from a turned view).
+DOWNGRADE_CONFIDENCE = 0.85
 UPGRADE_CONFIDENCE = 0.75
 # A close-up may report a passed mark as moved only for columns: on thin members (truss chords, purlins, guardrails) a
 # "moved" close-up was wrong 30 times out of 30 in the logged sweeps, and on beams 9 out of 9 (28 Nov): it is the
 # overlay's alignment error. On columns it caught the moved ones the first pass had passed.
 MOVABLE_CLASSES = {"IfcColumn"}
+# Where a missed flag costs most (VERIFY_CRITICAL_GUARD): one close-up may not clear the first look's flag, a second,
+# wider one must agree; and a flag whose close-up failed or ran out of time stands at low confidence instead of
+# becoming "can't judge" (30 Nov: with Gemini slow, B2's close-up timed out twice and the right flag was dropped).
+# A missing guardrail is a fall hazard; a column built off its outline carries the floor above.
+UNCONFIRMED_CONFIDENCE = 0.55  # shown as low confidence: "take a closer look"
+CRITICAL_CLASSES = {"IfcRailing", "IfcColumn"}
+# A close-up alone never flags these: a pad footing is a slab at ground level that a crop reads as bare floor (four
+# false alarms, two of them on 30 Nov, and no real defect). The first look can still flag one.
+NO_RAISE_CLASSES = {"IfcFooting"}
 COLUMN_MIN_BOX = 0.025  # a column gets its own close-up from 2.5% of the frame up (B2 was 3.0-3.5% wherever it was missed)
 # A flag is dropped to "can't judge" when the close-up is this sure it cannot see the element: in the logged sweeps
 # that was 8 false alarms (elements behind site clutter) and no real defect.
@@ -210,11 +223,13 @@ def build_verify_request(mark: int, task: dict, render_crop: bytes, overlay_crop
 
 
 def merge(first: dict, verdict: dict, mode: str, *, ifc_class: str = "", confirm: Optional[dict] = None,
-          need_confirm: bool = False) -> tuple[Optional[dict], str]:
+          need_confirm: bool = False, clear_confirm: bool = False) -> tuple[Optional[dict], str]:
     """The finding to use for one mark (None: keep the first pass) and a note for the warnings.
 
-    A flag the first pass did not raise: "missing" on any mark, "moved" on a column or a beam only (MOVABLE_CLASSES).
-    With `need_confirm` it also takes `confirm`, the second and wider close-up, saying the same thing."""
+    A flag the first pass did not raise: "missing" on any mark but a footing, "moved" on a column only
+    (MOVABLE_CLASSES). With `need_confirm` it also takes `confirm`, the second and wider close-up, saying the same
+    thing. With `clear_confirm`, a flag the close-up would clear stands unless `confirm` also finds the element in
+    place."""
     before, after = _status(first), _status(verdict)
     conf = clamp_confidence(verdict.get("confidence"))
     hidden = " ".join(str(verdict.get("hidden_by") or "").split())
@@ -234,9 +249,14 @@ def merge(first: dict, verdict: dict, mode: str, *, ifc_class: str = "", confirm
             return unseen, f"{before} -> cannot_judge (hidden by {hidden or 'something'})"
     if before in DEVIATIONS:
         if mode != "upgrade" and after == "present_ok" and conf >= DOWNGRADE_CONFIDENCE:
+            if clear_confirm:
+                again, again_conf = _status(confirm), clamp_confidence((confirm or {}).get("confidence"))
+                if confirm is None or again != "present_ok" or again_conf < DOWNGRADE_CONFIDENCE:
+                    why = "no second close-up" if confirm is None else f"{again} {again_conf:.2f}"
+                    return None, f"{before} kept (present_ok {conf:.2f}, not confirmed: {why})"
             return {**first, "status": "present_ok", "confidence": conf, "offset": {"direction": "none", "approx_cm": 0},
                     "explanation": verdict.get("explanation") or "Fits its outline on a closer look."}, f"{before} -> present_ok"
-        if mode != "upgrade" and after in DEVIATIONS and not _same_problem(before, after):
+        if mode != "upgrade" and after in DEVIATIONS and not _same_problem(before, after, column=ifc_class in MOVABLE_CLASSES):
             # The two looks disagree on what is wrong (missing against moved, say): neither is shown as a finding.
             return {**first, "status": "cannot_judge", "confidence": 0.5, "offset": {"direction": "none", "approx_cm": 0},
                     "explanation": "A closer look disagrees on what is wrong here."}, f"{before} -> cannot_judge ({after} {conf:.2f})"
@@ -244,7 +264,8 @@ def merge(first: dict, verdict: dict, mode: str, *, ifc_class: str = "", confirm
             return {**first, "status": "cannot_judge", "confidence": 0.5, "offset": {"direction": "none", "approx_cm": 0},
                     "explanation": verdict.get("explanation") or "A closer look can't see this element."}, f"{before} -> cannot_judge (unseen {conf:.2f})"
         return None, f"{before} kept ({after} {conf:.2f})"
-    raises = after == "missing" or (need_confirm and after == "misplaced" and ifc_class in MOVABLE_CLASSES)
+    raises = ifc_class not in NO_RAISE_CLASSES and (
+        after == "missing" or (need_confirm and after == "misplaced" and ifc_class in MOVABLE_CLASSES))
     if mode != "downgrade" and raises and conf >= UPGRADE_CONFIDENCE:
         if need_confirm:
             again, again_conf = _status(confirm), clamp_confidence((confirm or {}).get("confidence"))
@@ -267,10 +288,13 @@ def merge(first: dict, verdict: dict, mode: str, *, ifc_class: str = "", confirm
     return None, f"{before} kept ({after} {conf:.2f})"
 
 
-def _same_problem(a: str, b: str, thin: bool = False) -> bool:
+def _same_problem(a: str, b: str, thin: bool = False, column: bool = False) -> bool:
     """Missing and different-from-design both say "not what the design shows here"; moved is its own claim. On a thin
-    member (a purlin, a brace, a guardrail) "moved" says the same as "missing": no bar runs inside its outline."""
-    return a == b or {a, b} <= {"missing", "different_from_design"} or (thin and {a, b} <= DEVIATIONS)
+    member (a purlin, a brace, a guardrail) "moved" says the same as "missing": no bar runs inside its outline. On a
+    column, "moved" and "missing" both say it is not at its outline: a close-up cropped on the outline of a column built
+    60 cm aside finds the outline empty (30 Nov, B2 from a turned view)."""
+    return (a == b or {a, b} <= {"missing", "different_from_design"} or (thin and {a, b} <= DEVIATIONS)
+            or (column and {a, b} <= {"missing", "misplaced"}))
 
 
 def _why(look: Any) -> dict:
@@ -331,6 +355,8 @@ def checked(first_pass: Callable[[], dict], photo_jpeg: bytes, render_png: bytes
     calls: dict[int, dict] = {}  # mark -> when it started, how long its crops and its call took (worker threads write)
 
     usage_lock, closed = threading.Lock(), threading.Event()
+    first_known = threading.Event()  # set once the first pass has answered (or failed)
+    first_flags: set[int] = set()  # the marks the first pass flagged
     scene_state: dict[str, Any] = {"objects": None}  # the site objects, once read (None: not read, failed or late)
 
     def read_scene() -> list[dict]:
@@ -403,7 +429,30 @@ def checked(first_pass: Callable[[], dict], photo_jpeg: bytes, render_png: bytes
         usage2 = {k: round(answer["usage"].get(k, 0) + v, 6) for k, v in second["usage"].items()}
         return {"result": answer["result"], "usage": usage2, "confirm": second["result"]}
 
-    def one(mark: int, confirm: bool = True) -> dict:
+    def clearing_look(mark: int, answer: dict, flagged: Optional[bool]) -> dict:
+        """With VERIFY_CRITICAL_GUARD, a close-up that would clear the first look's flag on a guardrail or a column is
+        followed by a wider one (`answer["confirm"]`, None if it fails); `merge` clears the flag only if both agree.
+        `flagged` None: the close-up started before the first pass; if that has not answered yet, the main thread
+        starts this look once it has (no worker waits for it)."""
+        v = visible[mark]
+        if (not cfg.critical_guard or mode == "upgrade" or v.ifc_class not in CRITICAL_CLASSES or "confirm" in answer
+                or _status(answer["result"]) != "present_ok" or closed.is_set()):
+            return answer
+        if flagged is None:
+            if not first_known.is_set():
+                return answer
+            flagged = mark in first_flags
+        if not flagged or closed.is_set():
+            return answer
+        try:
+            second = ask(request_for(mark, **WIDE_CROP))
+        except Exception as err:  # noqa: BLE001 - without it the first look's flag stands
+            log.info("verify mark %d: the clearing close-up failed: %s", mark, err)
+            return {**answer, "confirm": None}
+        usage2 = {k: round(answer["usage"].get(k, 0) + v2, 6) for k, v2 in second["usage"].items()}
+        return {"result": answer["result"], "usage": usage2, "confirm": second["result"]}
+
+    def one(mark: int, confirm: bool = True, flagged: Optional[bool] = None) -> dict:
         call = calls[mark] = {"start_s": round(time.monotonic() - t0, 2)}
         cpu = time.thread_time()
         request = request_for(mark)
@@ -411,7 +460,7 @@ def checked(first_pass: Callable[[], dict], photo_jpeg: bytes, render_png: bytes
         started = time.monotonic()
         try:
             try:
-                return confirmed(mark, ask(request), confirm)
+                return clearing_look(mark, confirmed(mark, ask(request), confirm), flagged)
             except GeminiError as err:
                 # Overloaded or out of quota right now (a burst of close-ups can hit it): one more try if there is time.
                 if err.kind not in ("unavailable", "rate_limited") or time.monotonic() - started > RETRY_IF_FAILED_WITHIN_S:
@@ -422,7 +471,7 @@ def checked(first_pass: Callable[[], dict], photo_jpeg: bytes, render_png: bytes
                 log.info("verify mark %d: %s; trying once more", mark, err)
                 time.sleep(RETRY_DELAY_S)
                 call["retried"] = True
-                return confirmed(mark, ask(request), confirm)
+                return clearing_look(mark, confirmed(mark, ask(request), confirm), flagged)
         except Exception as err:
             call["error"] = str(getattr(err, "status", None) or getattr(err, "kind", None) or type(err).__name__)
             raise
@@ -441,15 +490,24 @@ def checked(first_pass: Callable[[], dict], photo_jpeg: bytes, render_png: bytes
         limit = max(cfg.max_quiet, gemini_client.MAX_MARKS) if cfg.scope == "all" else cfg.max_quiet  # "all" means all
         quiet = quiet_candidates(ctx, limit, cfg.scope, cfg.columns) if mode != "downgrade" else []
         futures = {m: pool.submit(one, m) for m in quiet}
-        out = first_pass()
+        try:
+            out = first_pass()
+            raw_findings = _raw_findings(out["result"])
+            first_flags.update(m for m in visible if _status(raw_findings.get(m)) in DEVIATIONS)
+        finally:
+            first_known.set()  # after first_flags: a close-up that sees it set reads the flags
         timing["first_pass_s"] = round(time.monotonic() - t0, 2)
-        raw_findings = _raw_findings(out["result"])
+        # Close-ups already back that would clear a flag on a guardrail or a column: their wider look starts now.
+        for m in [m for m in futures if m in first_flags and visible[m].ifc_class in CRITICAL_CLASSES]:
+            fut = futures[m]
+            if cfg.critical_guard and fut.done() and not fut.cancelled() and fut.exception() is None:
+                futures[m] = pool.submit(clearing_look, m, fut.result(), True)
         # Flagged marks (to confirm or clear), then marks the first pass could not judge (a close-up may see them).
         late = [m for m in visible if _status(raw_findings.get(m)) in DEVIATIONS] if mode != "upgrade" else []
         late += [m for m in visible if _status(raw_findings.get(m)) == "cannot_judge"] if mode != "downgrade" else []
         late = [m for m in late if m not in futures][:cfg.max_late]
         for m in late:  # a mark the first pass already flagged needs no confirming look: two looks then agree
-            futures[m] = pool.submit(one, m, _status(raw_findings.get(m)) not in DEVIATIONS)
+            futures[m] = pool.submit(one, m, m not in first_flags, m in first_flags)
         if on_first_pass is not None and futures:
             try:
                 on_first_pass(out, sorted(futures))
@@ -466,6 +524,12 @@ def checked(first_pass: Callable[[], dict], photo_jpeg: bytes, render_png: bytes
             before = _status(raw_findings.get(mark))
             if not cfg.two_looks or mode == "upgrade" or before not in DEVIATIONS:
                 return ""
+            if cfg.critical_guard and visible[mark].ifc_class in CRITICAL_CLASSES:
+                first = raw_findings[mark]
+                findings[mark] = {**first, "confidence": min(clamp_confidence(first.get("confidence")), UNCONFIRMED_CONFIDENCE),
+                                  "explanation": (str(first.get("explanation") or "").rstrip(". ")
+                                                  + ". The closer look did not finish: check it on site.").lstrip(". ")}
+                return f": {before} kept at low confidence (no closer look)"
             findings[mark] = {**raw_findings[mark], "status": "cannot_judge", "confidence": 0.5,
                               "offset": {"direction": "none", "approx_cm": 0},
                               "explanation": "Flagged at first look, but the closer look did not finish. Check again, or from another spot."}
@@ -486,8 +550,10 @@ def checked(first_pass: Callable[[], dict], photo_jpeg: bytes, render_png: bytes
             first = raw_findings.get(mark) or {"mark": mark, "status": "cannot_judge", "confidence": 0.0,
                                                "evidence_box": [0, 0, 0, 0], "offset": {"direction": "none", "approx_cm": 0},
                                                "explanation": ""}
-            changed, note = merge(first, answer["result"], mode, ifc_class=visible[mark].ifc_class,
-                                  confirm=answer.get("confirm"), need_confirm=cfg.confirm and visible[mark].ifc_class not in THIN_CLASSES)
+            cls = visible[mark].ifc_class
+            changed, note = merge(first, answer["result"], mode, ifc_class=cls, confirm=answer.get("confirm"),
+                                  need_confirm=cfg.confirm and cls not in THIN_CLASSES,
+                                  clear_confirm=cfg.critical_guard and cls in CRITICAL_CLASSES)
             # Why each look said what it said, in the model's own words: for working out a miss or a false alarm.
             looks.append({"mark": mark, "name": visible[mark].name, "first": _why(first), "close_up": _why(answer["result"]),
                           **({"confirm": _why(answer["confirm"])} if answer.get("confirm") else {}), "note": note})

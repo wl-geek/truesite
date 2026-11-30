@@ -45,6 +45,26 @@ describe('ground grid', () => {
     grid.dispose()
   })
 
+  it('the printed sheet hides what is behind it: a depth-only patch around a wall code, on the edge layer, drawn first', () => {
+    const plan = planGrid({ ...P1, up: [0, 0, 1], qr_size_m: 0.16 }, BOX)
+    expect(plan.sheet).not.toBeNull()
+    const xs = plan.sheet!.map((p) => p[0])
+    const ys = plan.sheet!.map((p) => p[1])
+    const zs = plan.sheet!.map((p) => p[2])
+    expect(new Set(ys)).toEqual(new Set([-2.5])) // in the code's plane
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(0.224) // about a page wide
+    expect(Math.max(...zs)).toBeCloseTo(1.4 + 0.104) // a little above the code ...
+    expect(Math.min(...zs)).toBeCloseTo(1.4 - 0.208) // ... and the notes and check bar below it
+    const grid = makeGroundGrid(plan)
+    const mask = grid.children.find((c) => c.name === 'sheet-mask') as unknown as { material: { colorWrite: boolean; depthWrite: boolean }; renderOrder: number; layers: { mask: number } }
+    expect(mask.material.colorWrite).toBe(false)
+    expect(mask.material.depthWrite).toBe(true)
+    expect(mask.renderOrder).toBeLessThan(0)
+    expect(mask.layers.mask).toBe(1 << EDGE_LAYER) // never in the ID buffer, the design render or a tap
+    grid.dispose()
+    expect(planGrid({ ...FLAT, up: [0, 1, 0], qr_size_m: 0.062 }, BOX).sheet).toBeNull() // a desk sheet: nothing behind it
+  })
+
   it('lines are painted strips: two triangles per segment, as wide as asked', () => {
     const t = strips([0, 0, 10, 0], 0.02)
     expect(t.length).toBe(12)

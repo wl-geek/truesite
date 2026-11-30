@@ -97,6 +97,12 @@
   .viewer-stage:has(> .element-panel) > .findings-panel { display: none; }
   .viewer-stage > .element-panel { width: clamp(340px, 40vw, 420px); }
 }
+/* Up to a tablet in portrait, an open element panel leaves the view tools too little room: Last check results (or See
+   it live in AR) steps aside until it closes, instead of sliding under the tools (Wai's iPad, 30 Nov). The panel
+   already shows that element's result. */
+@media (max-width: 1099px) {
+  .viewer-stage:has(> .element-panel) > .viewer-check-btn { display: none; }
+}
 
 /* Hover label (mouse only). */
 .viewer-hover {

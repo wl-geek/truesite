@@ -35,7 +35,8 @@ export const CLUTTER: readonly ClutterItem[] = [
   { what: 'bags', at: [9.9, 2.6], r: 0.6, rot: 0.3 },
   { what: 'barrow', at: [9.0, 5.8], r: 0.8, rot: 2.2 },
   { what: 'worker', at: [8.4, 3.0], r: 0.4, rot: 0.6 },
-  ...([[8.3, 1.6], [8.3, 4.4], [1.5, 1.5], [4.5, 1.3], [1.5, 4.5], [4.5, 4.7]] as const)
+  // Slab props: between the sight lines to the planted columns B2 and C2 from P1 and P2 (clutter.test.ts).
+  ...([[8.3, 1.6], [8.2, 3.9], [1.5, 1.5], [4.5, 1.3], [1.5, 4.5], [4.8, 4.26]] as const)
     .map(([x, y]): ClutterItem => ({ what: 'prop', at: [x, y], r: 0.15 })),
   { what: 'timber', at: [1.2, 9.0], r: 1.6, rot: 0.05 },
   // The open bay C-D: down its middle strip.

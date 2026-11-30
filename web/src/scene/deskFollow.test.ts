@@ -8,7 +8,7 @@ import {
 } from '../pose'
 import { gaussian, noisyCorners, rng } from '../pose/testing/synth'
 import { CornerStabilizer } from './cornerFilter'
-import { DESK_LEAD_S, DESK_POSITION_PARAMS, FUSION_POSITION_PARAMS, PoseFusion } from './fusion'
+import { DESK_LEAD_S, DESK_LEAD_SPEED_MPS, DESK_POSITION_PARAMS, FUSION_POSITION_PARAMS, PoseFusion } from './fusion'
 import { C_FROM_DEVICE, type MotionSample } from './motion'
 import { feedFusion } from './overlay'
 import { RotationSmoother } from './rotationFilter'
@@ -69,19 +69,25 @@ function sensor(f: Frame, r: () => number): Mat3 {
 }
 
 /**
- * How far the drawn model is from where it belongs (px, RMS over its points and the frames after the first 2 s).
- * Every frame is read (whole-pixel corners with 0.4 px of noise) and its reading is ready one frame later, as on the iPad.
+ * How far the drawn model is from where it belongs (px, RMS over its points and the frames after the first 2 s), and
+ * how much that error changes from one frame to the next (`jitter`: what the eye sees as shaking). Every frame is read
+ * (whole-pixel corners with `noisePx` of noise: 0.4 for a flat print, more for a bent or blurred one) and its reading
+ * is ready one frame later, as on the iPad. `rule` "desk-8hz" is the desk setting before 30 Nov, for comparison.
  */
-function offThePagePx(move: Move, desk: boolean, seed: number): number {
+function offThePage(move: Move, desk: boolean | 'desk-8hz', seed: number, noisePx = 0.4): { rms: number; jitter: number } {
   const frames = path(move, seed)
   const r = rng(seed + 7)
   const tracker = new PoseTracker(S, K, { smoother: new PoseSmoother({ minCutoff: 0.6, beta: 4, dCutoff: 1 }, { minCutoff: 0.4, beta: 0.8, dCutoff: 1 }) })
-  const fusion = new PoseFusion(desk ? { position: DESK_POSITION_PARAMS, leadMaxS: DESK_LEAD_S } : { position: FUSION_POSITION_PARAMS })
+  const fusion = new PoseFusion(desk === 'desk-8hz' ? { position: { minCutoff: 8, beta: 30, dCutoff: 1 }, leadMaxS: DESK_LEAD_S }
+    : desk ? { position: DESK_POSITION_PARAMS, leadMaxS: DESK_LEAD_S, leadSpeedMps: DESK_LEAD_SPEED_MPS } : { position: FUSION_POSITION_PARAMS })
   const rotation = new RotationSmoother()
   const steady = new CornerStabilizer()
   const recent: MotionSample[] = []
   let sum = 0
   let n = 0
+  let jsum = 0
+  let jn = 0
+  let before: number[] | null = null
   frames.forEach((f, k) => {
     for (const tMs of [f.tMs, f.tMs + 16.7]) { // the sensors report at 60 Hz
       const D = rotation.filter(sensor(f, r), tMs)
@@ -91,28 +97,40 @@ function offThePagePx(move: Move, desk: boolean, seed: number): number {
     }
     if (k > 0) {
       const read = frames[k - 1]
-      const corners = noisyCorners(K, truePose(read), S, 0.4, r)?.map(([x, y]) => [Math.round(x), Math.round(y)] as [number, number])
+      const corners = noisyCorners(K, truePose(read), S, noisePx, r)?.map(([x, y]) => [Math.round(x), Math.round(y)] as [number, number])
       const tracked = tracker.update(corners ? steady.update(corners, f.tMs / 1000, 0.5) : null, f.tMs / 1000, 0.5)
-      if (tracked) feedFusion(fusion, tracked, recent, read.tMs, desk)
+      if (tracked) feedFusion(fusion, tracked, recent, read.tMs, !!desk)
     }
     const pose = fusion.poseAt(f.tMs)
     if (!pose || f.tMs < 2000) return
+    const err: number[] = []
     for (const p of MODEL) {
       const a = projectPoint(K, pose, p)
       const b = projectPoint(K, truePose(f), p)
       if (!a || !b) continue
       sum += (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
       n++
+      err.push(a[0] - b[0], a[1] - b[1])
     }
+    if (before?.length === err.length) {
+      for (let i = 0; i < err.length; i += 2) { jsum += (err[i] - before[i]) ** 2 + (err[i + 1] - before[i + 1]) ** 2; jn++ }
+    }
+    before = err
   })
-  return Math.sqrt(sum / n)
+  return { rms: Math.sqrt(sum / n), jitter: Math.sqrt(jsum / jn) }
 }
 
-const mean = (move: Move, desk: boolean) => [1, 2, 3].reduce((a, seed) => a + offThePagePx(move, desk, seed), 0) / 3
+const SEEDS = [1, 2, 3, 4, 5]
+const avg = (move: Move, desk: boolean | 'desk-8hz', noisePx = 0.4) => {
+  const runs = SEEDS.map((seed) => offThePage(move, desk, seed, noisePx))
+  return { rms: runs.reduce((a, b) => a + b.rms, 0) / runs.length, jitter: runs.reduce((a, b) => a + b.jitter, 0) / runs.length }
+}
+const mean = (move: Move, desk: boolean) => avg(move, desk).rms
 
 describe('desk sheet in the hand: the model stays on the page', () => {
   // Measured 29 Nov 2026 (1080 px wide frames; 3.3 px is a millimetre on the page): held 2.9 px, slid 7.7 px, walked
   // round 6.7 px. With the life-size rules: 4.1 px, 70 px (2 cm behind) and 959 px (left behind until the turning stops).
+  // 30 Nov, the look-ahead only once the hand moves and firmer smoothing at rest: about the same on the move.
   it('held in the hand: within 4 px of the page, no shakier than with the life-size smoothing', () => {
     const held = mean('held', true)
     expect(held).toBeLessThan(4)
@@ -127,5 +145,16 @@ describe('desk sheet in the hand: the model stays on the page', () => {
   it('walked round the sheet: within 12 px, where the life-size rules leave the model behind', () => {
     expect(mean('walk round', true)).toBeLessThan(12)
     expect(mean('walk round', false)).toBeGreaterThan(300)
+  })
+
+  // 30 Nov, Wai's iPad over D1: no lag left, but the model shook while the hand was held still. A trembling hand's
+  // speed was carried forward (the look-ahead) and the position was smoothed at 8 Hz. With a bent or blurred print's
+  // noisier corners (1.2 and 2 px) the shake from frame to frame was 5.0 and 7.3 px; it is now about 30% less.
+  it('held still over a bent print: the model shakes about 30% less than with the 29 Nov setting, and no less steady on a flat one', () => {
+    for (const noise of [1.2, 2]) {
+      const now = avg('held', true, noise).jitter
+      expect(now, `jitter at ${noise} px corner noise`).toBeLessThan(avg('held', 'desk-8hz', noise).jitter * 0.8)
+    }
+    expect(avg('held', true, 0.4).jitter).toBeLessThan(3)
   })
 })
