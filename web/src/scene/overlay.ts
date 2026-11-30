@@ -21,7 +21,7 @@ import { applyProjection } from './arCamera'
 import { effectiveQrSize, poseAnchor, searchingSeconds } from './arMath'
 import { releaseRenderer, watchContextLoss } from './glContext'
 import type { LoadedModel } from './loadModel'
-import { DESK_LEAD_S, DESK_POSITION_PARAMS, PoseFusion } from './fusion'
+import { DESK_LEAD_S, DESK_LEAD_SPEED_MPS, DESK_POSITION_PARAMS, PoseFusion } from './fusion'
 import { applyConstructionLook, type ConstructionLook } from './look'
 import { type Paint } from './palette'
 import { levelModelMatrix, tiltFromUpDeg, upInGlCamera, UprightLock } from './level'
@@ -208,7 +208,7 @@ export function createOverlay(o: OverlayOptions): Overlay {
   // A desk sheet is walked round with the device in the hand: its camera position follows every reading, at once
   // (fusion.ts DESK_POSITION_PARAMS, DESK_LEAD_S).
   const desk = anchor.scale < 1
-  const fusion = o.motion ? new PoseFusion(desk ? { position: DESK_POSITION_PARAMS, leadMaxS: DESK_LEAD_S } : {}) : null
+  const fusion = o.motion ? new PoseFusion(desk ? { position: DESK_POSITION_PARAMS, leadMaxS: DESK_LEAD_S, leadSpeedMps: DESK_LEAD_SPEED_MPS } : {}) : null
   const lagMs = frameLagMs(window.location.search)
   const pAnchor = poseAnchor(anchor)
   // Gravity levelling (scene/level.ts): with the motion sensors on, the model's up is the real up, rotated about the code.

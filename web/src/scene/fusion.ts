@@ -19,14 +19,17 @@ import { C_FROM_DEVICE } from './motion'
 export const FUSION_POSITION_PARAMS: OneEuroParams = { minCutoff: 0.3, beta: 1.5, dCutoff: 1 }
 /**
  * The same for a desk sheet (a 1:100 model read from 30-50 cm, walked round with the device in the hand). The code
- * fills a fifth of the frame there, so each reading places the camera to a fraction of a millimetre, and the whole
- * model sits within 25 cm of the code: reading noise moves it by under a pixel, while 0.1 s of smoothing lag at hand
- * speed (20 cm/s) is 2 cm on the page, 60 px on screen. So: next to no smoothing, and the position is carried forward
- * to the frame being drawn (DESK_LEAD_S).
+ * fills a fifth of the frame there, so each reading places the camera to about a millimetre, and the whole model sits
+ * within 25 cm of the code, while 0.1 s of smoothing lag at hand speed (20 cm/s) is 2 cm on the page, 60 px on screen.
+ * So the smoothing opens up at once when the hand moves (beta), and the position is carried forward to the frame being
+ * drawn (DESK_LEAD_S) once the hand really moves (DESK_LEAD_SPEED_MPS). Held still, the hand still trembles: carrying
+ * that forward, and smoothing at 8 Hz, made the model shake on the page (Wai's iPad, 30 Nov); now it rests.
  */
-export const DESK_POSITION_PARAMS: OneEuroParams = { minCutoff: 8, beta: 30, dCutoff: 1 }
+export const DESK_POSITION_PARAMS: OneEuroParams = { minCutoff: 1, beta: 60, dCutoff: 1 }
 /** A desk sheet's camera position runs ahead of its last reading by up to this long (the reading's age on screen). */
 export const DESK_LEAD_S = 0.1
+/** ... none of it below 4 cm/s (a trembling hand), all of it from 12 cm/s (a hand on the move). */
+export const DESK_LEAD_SPEED_MPS = [0.04, 0.12] as const
 const QUALITY_WEIGHT: Record<Quality, number> = { good: 1, fair: 0.25, poor: 0.05 }
 
 export type FusionOptions = {
@@ -47,6 +50,11 @@ export type FusionOptions = {
    * most this long (s). 0: the position stays where the last detection put it (life size, where nobody walks).
    */
   leadMaxS?: number
+  /**
+   * The lead grows with the camera's speed (m/s): none below the first, all of it above the second. A hand held still
+   * still trembles, and carrying that tremor's measured speed forward makes the model shake (Wai's iPad, 30 Nov).
+   */
+  leadSpeedMps?: readonly [number, number]
 }
 
 /** Smoothing of the camera's speed for `leadMaxS` (Hz): slow enough that reading noise doesn't push the model about. */
@@ -67,7 +75,7 @@ export class PoseFusion {
   private outliers = 0
 
   constructor(opts: FusionOptions = {}) {
-    this.o = { memoryS: 30, outlierDeg: 6, jumpFrames: 8, historyMs: 1000, staleMs: 500, position: FUSION_POSITION_PARAMS, leadMaxS: 0, ...opts }
+    this.o = { memoryS: 30, outlierDeg: 6, jumpFrames: 8, historyMs: 1000, staleMs: 500, position: FUSION_POSITION_PARAMS, leadMaxS: 0, leadSpeedMps: [0, 0], ...opts }
     this.pf = new OneEuroVector(this.o.position)
   }
 
@@ -132,7 +140,10 @@ export class PoseFusion {
     const D = D_ ?? this.orientationAt(tMs)
     if (!D || !this.q || !this.p) return null
     const CDt = mat3Mul(C_FROM_DEVICE, transpose3(D))
-    const lead = Math.min(this.o.leadMaxS, Math.max(0, (tMs - this.tp) / 1000))
+    const [v0, v1] = this.o.leadSpeedMps
+    const speed = Math.hypot(...this.v)
+    const share = v1 > v0 ? Math.min(1, Math.max(0, (speed - v0) / (v1 - v0))) : 1
+    const lead = share * Math.min(this.o.leadMaxS, Math.max(0, (tMs - this.tp) / 1000))
     const p = lead > 0 ? (this.p.map((x, i) => x + this.v[i] * lead) as Vec3) : this.p
     return { R: mat3Mul(CDt, rotationFromQuat(this.q)), t: mat3MulVec(CDt, p).map((v) => -v) as Vec3 }
   }

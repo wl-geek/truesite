@@ -3,8 +3,10 @@
 // ground and a building 2.5 m behind the code looks as if it floats in front of the camera.
 // On a wall sheet it also marks the floor point below the code and the spot to stand on (STAND_BACK_M in front).
 // Life size only: a desk sheet's 1:100 model stands on the printed page, which is all the ground it needs.
+// The printed sheet itself hides what is behind it: an invisible patch the size of the sheet writes depth first, so grid
+// lines on the floor beyond a wall code (and the model behind the paper) never draw across the code (Wai, 30 Nov).
 // Everything lives on EDGE_LAYER, so it never reaches the ID buffer, the design render or a tap on the model.
-import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, ShaderMaterial } from 'three'
+import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, ShaderMaterial, type Material } from 'three'
 import type { Anchor } from '../api/types'
 import { EDGE_LAYER } from './overlay'
 
@@ -22,10 +24,19 @@ export type GridPlan = {
   extent: [number, number, number, number]
   /** Floor point below a wall code and the standing spot in front of it; null when the code lies flat. */
   marks: { base: [number, number]; stand: [number, number] } | null
+  /** The printed sheet around a wall code: four corners in IFC metres. Null when the code lies flat or its size is unknown. */
+  sheet: [number, number, number][] | null
 }
 
+/**
+ * The sheet around a code, in code sizes from its centre: the code sits near the top of the page with the notes and
+ * the check bar below it (site-P*.pdf), so a bit more below than above, and the page's width either side.
+ */
+const SHEET = { half: 0.7, above: 0.65, below: 1.3 }
+
 /** The grid for one anchor: around the building's footprint `box` ([minX, minY, maxX, maxY]) and the viewer's spot. */
-export function planGrid(anchor: Pick<Anchor, 'position_m' | 'normal'>, box: readonly [number, number, number, number]): GridPlan {
+export function planGrid(anchor: Pick<Anchor, 'position_m' | 'normal'> & Partial<Pick<Anchor, 'up' | 'qr_size_m'>>,
+  box: readonly [number, number, number, number]): GridPlan {
   const stepM = 1
   const [nx, ny, nz] = anchor.normal
   const wall = Math.abs(nz) < 0.5
@@ -41,7 +52,17 @@ export function planGrid(anchor: Pick<Anchor, 'position_m' | 'normal'>, box: rea
     stepM,
     extent: [down(Math.min(...xs)), down(Math.min(...ys)), up(Math.max(...xs)), up(Math.max(...ys))],
     marks: wall ? { base, stand } : null,
+    sheet: wall && anchor.up && anchor.qr_size_m ? sheetCorners(anchor.position_m, anchor.normal, anchor.up, anchor.qr_size_m) : null,
   }
+}
+
+function sheetCorners(c: readonly number[], n: readonly number[], u: readonly number[], size: number): [number, number, number][] {
+  const r = [u[1] * n[2] - u[2] * n[1], u[2] * n[0] - u[0] * n[2], u[0] * n[1] - u[1] * n[0]] // up x normal: across the page
+  const rl = Math.hypot(...r) || 1
+  const ul = Math.hypot(...u) || 1
+  const at = (a: number, b: number): [number, number, number] =>
+    [0, 1, 2].map((i) => c[i] + (r[i] / rl) * a * size + (u[i] / ul) * b * size) as [number, number, number]
+  return [at(-SHEET.half, -SHEET.below), at(SHEET.half, -SHEET.below), at(SHEET.half, SHEET.above), at(-SHEET.half, SHEET.above)]
 }
 
 /** Line segments (x, y pairs) of the grid: [minor, major]. A major line every MAJOR_EVERY steps from the origin. */
@@ -121,9 +142,23 @@ export function makeGroundGrid(plan: GridPlan): Group & { dispose(): void } {
     const mark = [...strips(ring(base[0], base[1], 0.1), 0.02), ...strips(ring(stand[0], stand[1], 0.3), 0.03), ...strips([base[0], base[1], stand[0], stand[1]], 0.02)]
     parts.push(flat(mark, 0.002, paint(MARK_COLOUR, 1, 1e6, 2e6), 3))
   }
+  if (plan.sheet) parts.push(sheetMask(plan.sheet))
   group.add(...parts)
-  group.dispose = () => parts.forEach((p) => { p.geometry.dispose(); (p.material as ShaderMaterial).dispose() })
+  group.dispose = () => parts.forEach((p) => { p.geometry.dispose(); (p.material as Material).dispose() })
   return group
+}
+
+/** The sheet as depth only: drawn first and invisible, it keeps everything behind the paper from drawing over it. */
+function sheetMask(corners: [number, number, number][]): Mesh {
+  const [a, b, c, d] = corners
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', new Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3))
+  const mesh = new Mesh(geo, new MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: DoubleSide }))
+  mesh.name = 'sheet-mask'
+  mesh.layers.set(EDGE_LAYER)
+  mesh.renderOrder = -1
+  mesh.frustumCulled = false
+  return mesh
 }
 
 /** The grid is drawn at life size, unless `?grid=0` turns it off; never on a desk sheet (a scale model). */
