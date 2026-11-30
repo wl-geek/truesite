@@ -117,22 +117,22 @@ export async function recordCheckUploads(page: Page): Promise<() => Promise<Uplo
   })
 }
 
-/** The coach card's button: "Look up at the roof" where the spot's work is overhead (P3, P4), else "Start looking around". */
-export const COACH_START = /^(Start looking around|Look up at the roof)$/
-const LOOK_UP = 'Look up at the roof'
+/** The coach card's button. At P3 and P4 (the work overhead) a second one, Take me to the roof, turns up to the work. */
+export const COACH_START = /^Start looking around$/
+const TO_ROOF = 'Take me to the roof'
 
 /**
  * Open the virtual demo at a QR spot and wait until the site is built (the coach card shows). At P3 and P4 the view
- * opens level, on the code, with the planted defects overhead: unless `onTheCode`, this also taps Look up at the roof
+ * opens level, on the code, with the planted defects overhead: unless `onTheCode`, this also taps Take me to the roof
  * and waits for the turn, so the view is on the spot's work as it is at P1 and P2.
  */
 export async function enterVirtualSite(page: Page, id: string, o: { onTheCode?: boolean } = {}): Promise<void> {
   await page.goto(`/samples?at=${id}`)
   await expect(page.getByRole('application', { name: new RegExp(`Virtual demo at ${id}`) })).toBeVisible()
-  const start = page.getByRole('button', { name: COACH_START })
-  await expect(start).toBeVisible({ timeout: 60_000 })
-  if (o.onTheCode || (await start.textContent()) !== LOOK_UP) return
-  await start.click()
+  await expect(page.getByRole('button', { name: COACH_START })).toBeVisible({ timeout: 60_000 })
+  const roof = page.getByRole('button', { name: TO_ROOF })
+  if (o.onTheCode || !(await roof.count())) return
+  await roof.click()
   await page.waitForTimeout(900) // the eased turn (TURN_MS 550)
 }
 
