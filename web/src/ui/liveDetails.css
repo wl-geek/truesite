@@ -12,8 +12,8 @@
 }
 @media (min-width: 900px), (orientation: landscape) and (min-width: 600px) {
   .live-stage > .element-panel.ar-details {
-    left: auto; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
-    width: min(380px, 42vw); max-height: none; padding-top: 14px; border-radius: var(--radius); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    left: auto; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); bottom: auto;
+    width: min(380px, 42vw); max-height: calc(100% - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))); padding-top: 14px; border-radius: var(--radius); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
   }
   .live-stage.ar-has-details .live-top { right: calc(var(--ar-dock) + 24px + env(safe-area-inset-right)); }
   .live-stage.ar-has-details .live-actions { right: calc(var(--ar-dock) + 24px + env(safe-area-inset-right)); }

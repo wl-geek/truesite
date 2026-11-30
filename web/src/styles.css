@@ -187,14 +187,17 @@ body {
   box-shadow: 0 -8px 24px rgba(11, 31, 51, 0.18);
 }
 
+/* Wide screens: a card hung from the top right, as tall as what it holds, scrolling only once it reaches the bottom of
+   the view (Wai, 30 Nov: a short element left a tall white gap in a full-height panel). */
 @media (min-width: 900px) {
   .element-panel {
     top: 12px;
     right: 12px;
-    bottom: 12px;
+    bottom: auto;
     left: auto;
     width: 380px;
-    max-height: none;
+    max-height: calc(100% - 24px);
+    overscroll-behavior: contain;
     border-radius: var(--radius);
     box-shadow: 0 8px 24px rgba(11, 31, 51, 0.18);
   }
