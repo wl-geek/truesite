@@ -72,7 +72,7 @@ export function HomePage() {
             <p className="home-kicker">Demo video · 3:25</p>
             <h2 id="demo-title">TrueSite, end to end</h2>
             <p className="home-sub">
-              Real footage from our iPhone field test on 17 October, then a live Gemini check in the virtual demo.
+              Live AR filmed on an iPad Air 13-inch on 30 November, then live Gemini checks in the virtual demo.
             </p>
           </div>
         </div>
