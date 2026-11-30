@@ -514,6 +514,44 @@ test('Ground grid: from the standing spot the grid runs under the viewer, with t
   expect(errors, errors.join('\n')).toEqual([])
 })
 
+test('Wall sheet: the paper hides the grid behind it, never the model: the design over the code is the same with the grid on', async () => {
+  // The sheet mask (groundGrid.ts) writes depth after the model and before the grid. Drawn first, it cut off every part
+  // of the building behind the paper, so a column swung past the code vanished there (Wai's park take, 30 Nov).
+  browser = await launch('p1-steady')
+  const ctx = await ipad(browser, { calibrated: true })
+  const cam = manifest.videos['p1-steady'].cams[0]
+  const sheet = manifest.videos['p1-steady'].sheet!
+  const inCode = async (grid: boolean): Promise<{ drawn: number; total: number }> => {
+    const page = await ctx.newPage()
+    const errors = watchConsole(page)
+    await openLive(page, 'P1', '', { grid })
+    await startCamera(page)
+    await waitBadge(page, /^Alignment: Good/)
+    await page.waitForTimeout(1500)
+    const shot = await H.overlayShot(page)
+    writeFileSync(path.join(OUT, `p1-sheet-mask-${grid ? 'grid' : 'nogrid'}-overlay.png`), shot.png)
+    const drawn = H.drawnMask(shot.png)
+    const view: H.View = { K: manifest.K, videoW: manifest.width, videoH: manifest.height, viewW: drawn.w, viewH: drawn.h }
+    // The printed code's square (16 cm), in CSS px on the canvas.
+    const half = sheet.qrMm / 2000
+    const quad = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => H.projectToView(view, cam, H.add(sheet.C, H.add(H.scale(sheet.ex, u * half), H.scale(sheet.ey, v * half))))!)
+    const box = new Uint8Array(drawn.w * drawn.h)
+    H.fillConvex(box, drawn.w, drawn.h, quad)
+    let total = 0
+    let hit = 0
+    for (let i = 0; i < box.length; i++) if (box[i]) { total++; if (drawn.mask[i]) hit++ }
+    expect(errors, errors.join('\n')).toEqual([])
+    await page.close()
+    return { drawn: hit, total }
+  }
+  const without = await inCode(false)
+  const withGrid = await inCode(true)
+  console.log('design over the code', JSON.stringify({ without, withGrid }))
+  expect(without.total, 'the code is on screen').toBeGreaterThan(2000)
+  expect(without.drawn, 'from 0.7 m the building behind the code is drawn over it').toBeGreaterThan(without.total * 0.2)
+  expect(withGrid.drawn, 'and still is with the grid and its sheet mask on').toBeGreaterThan(without.drawn * 0.95)
+})
+
 test('D1 desk sheet: the building at 1:100 beside the code', async () => {
   browser = await launch('d1-desk')
   const page = await (await ipad(browser, { calibrated: true })).newPage()
