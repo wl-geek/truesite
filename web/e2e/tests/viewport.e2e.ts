@@ -47,3 +47,23 @@ test.describe('page width on phones and tablets', () => {
     expect(f.scale).toBeCloseTo(1, 2)
   })
 })
+
+test.describe('tool pages hold still', () => {
+  test('live AR and the virtual demo never scroll the page under them; the start page still scrolls @handheld', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a touch device: the swipe that moved the page')
+    const tryScroll = () => page.evaluate(() => { window.scrollTo(0, 400); return Math.round(window.scrollY) })
+    await page.goto('/a/site/P1')
+    await expect(page.getByRole('button', { name: 'Start camera' })).toBeVisible()
+    expect(await tryScroll()).toBe(0)
+    // The start card stays inside the screen.
+    const box = await page.locator('.live-start').boundingBox()
+    const vh = await page.evaluate(() => window.innerHeight)
+    expect(box && box.y >= 0 && box.y + box.height <= vh + 1).toBe(true)
+    await page.goto('/samples?at=P1')
+    await expect(page.locator('.vs')).toBeVisible()
+    expect(await tryScroll()).toBe(0)
+    await page.goto('/')
+    expect(await page.evaluate(() => document.documentElement.classList.contains('tool-page'))).toBe(false)
+    expect(await tryScroll()).toBeGreaterThan(0)
+  })
+})
