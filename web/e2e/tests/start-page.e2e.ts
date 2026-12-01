@@ -321,7 +321,7 @@ test.describe('start page', () => {
     await page.goto('/')
     for (const where of ['#demo', '#about']) {
       const link = page.locator(where).getByRole('link', { name: 'Watch the demo on YouTube' })
-      await expect(link).toHaveAttribute('href', 'https://youtu.be/M8zh02kMtk4')
+      await expect(link).toHaveAttribute('href', 'https://youtu.be/Vt63z7iUrL8')
       await expect(link).toHaveAttribute('target', '_blank')
     }
   })
