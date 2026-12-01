@@ -42,7 +42,7 @@ export function AboutSection() {
             <li>IfcOpenShell keeps every ID, property and quantity.</li>
             <li>One model for live AR, the 3D model and the check.</li>
           </Part>
-          <Part tag="AI" tone="ai" title="The check, element by element" stat="≈18 s · ≈7¢" statNote="per check with Gemini 3.8 Flash, close-ups included">
+          <Part tag="AI" tone="ai" title="The check, element by element" stat="≈18 s · ≈7¢" statNote="per check on the server, Gemini 3.8 Flash, close-ups included">
             <li>Gemini sees the photo, the marked design and each element’s outline.</li>
             <li>Up to 25 elements, each judged at its own outline.</li>
             <li>A close-up second look must agree before a flag stands.</li>

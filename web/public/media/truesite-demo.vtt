@@ -1,77 +1,77 @@
 WEBVTT
 
 1
-00:00:00.200 --> 00:00:05.500
-TrueSite: see the design where you build. Check the build against it.
+00:00:00.300 --> 00:00:06.000
+TrueSite. See the design where you build. Check the build against it. AR × BIM × AI for construction crews: a printed QR code, a phone or tablet, and Gemini on Google Cloud.
 
 2
-00:00:05.900 --> 00:00:12.900
-The problem: crews build without the model in front of them. Team members lose 14+ hours a week to hunting for data, resolving conflicts and rework, and 48% of rework on US jobsites comes from miscommunication and poor project data.
+00:00:06.400 --> 00:00:14.000
+The problem: a column is missed, or cast in the wrong place. Nobody notices until the beams don’t meet. By then it’s concrete.
 
 3
-00:00:13.300 --> 00:00:18.800
-Why now: BIM is becoming the rule, and AI makes it work on site. TrueSite brings AR, BIM and AI together.
+00:00:14.000 --> 00:00:20.500
+14+ hours a week per team member are lost to hunting for data, conflicts and rework; 48% of rework on US jobsites comes from miscommunication and poor project data (FMI & PlanGrid, 2018). The BIM model exists. It just stays in the office.
 
 4
-00:00:19.200 --> 00:00:22.700
-One prototype, every part of it live: the start page, live AR, the desk sheet, the 3D model, the virtual demo and the Gemini check.
+00:00:20.800 --> 00:00:28.300
+Why now: Singapore requires BIM submissions for projects of 5,000 m² and up. The design already exists.
 
 5
-00:00:23.100 --> 00:00:32.600
-Live AR, step 1: scan the printed QR code with the phone’s camera. TrueSite opens in the browser, with nothing to install.
+00:00:28.700 --> 00:00:48.200
+What we built. One link, all of it live: Live AR, Ask Gemini, the virtual demo, the Gemini check, issue drafts, Checks, and the 3D model.
 
 6
-00:00:33.000 --> 00:00:42.000
-Step 2: ten seconds of tilting calibrates the camera, and the code’s four corners give the camera’s pose.
+00:00:48.600 --> 00:00:55.700
+Live AR on site: scan the printed code and the design locks on. The phone’s camera reads the code, TrueSite opens in the browser, and the code’s corners give the camera’s exact pose.
 
 7
-00:00:42.400 --> 00:01:00.400
-Step 3: the building at life size, where it will stand, held steady by the motion sensors while you turn and look up.
+00:00:56.100 --> 00:01:03.000
+The building where it will stand, at life size: beams and trusses overhead, each column on its footing.
 
 8
-00:01:00.800 --> 00:01:12.300
-Step 4: tap any element, a column or a guardrail, for its type, size and material, straight from the BIM model.
+00:01:03.300 --> 00:01:13.100
+Tap any element: guardrail, column, footing, slab or beam lights up, with its type, size and material from the BIM model.
 
 9
-00:01:12.700 --> 00:01:16.700
-View controls keep it readable: transparency, a section cut, view distance and layers.
+00:01:13.500 --> 00:01:21.000
+Same app on a tablet, at night: an iPad after dark, same code, same model.
 
 10
-00:01:17.100 --> 00:01:22.100
-Desk mode: the whole building on a printed desk sheet, at 1:100.
+00:01:21.400 --> 00:01:45.300
+The virtual demo, a simulated site to try it with no printing and no site visit. The site as built, overlay off; overlay on, the design over the build. Tap an element and ask Gemini: answers drawn only from its BIM data. Clutter mode puts props and people in the way, a stress test for the check.
 
 11
-00:01:22.500 --> 00:01:33.500
-Ask Gemini about any element: it answers only from that element’s own BIM data, and shows the fields it used.
+00:01:45.700 --> 00:02:09.800
+Live Gemini check at P2. Each element is judged at its outline: first look, 2 of 3 found with 2 false alarms. Second look, a close-up of each mark: 2 of 3 found, no false alarms left. Findings are pinned on the element; severity is set by rules, not AI.
 
 12
-00:01:33.900 --> 00:01:57.900
-The 3D model viewer: orbit the whole model, zoom in to a column’s rebar cage, switch to plan view or X-ray, ask Gemini about any element, and tap a check finding to light it up on the model.
+00:02:10.200 --> 00:02:23.800
+Gemini drafts the issue from the finding, in the crew’s language (Burmese here; eight languages in all). A person checks the draft and saves it.
 
 13
-00:01:58.300 --> 00:02:03.800
-No building yet, so we built a whole 3D virtual site with ten defects planted on purpose, for judges to test on.
+00:02:24.200 --> 00:02:33.200
+Built for messy sites: clutter gets “can’t judge”, never “missing”; blurred or dark photos are checked first; distant elements are left for a nearer QR spot; when the two looks disagree the flag is dropped unless safety-critical; a busy Gemini is retried, then a lighter model; a person confirms or dismisses every verdict.
 
 14
-00:02:04.200 --> 00:02:15.200
-Look around the simulated as-built site, and switch the BIM overlay off and on.
+00:02:33.600 --> 00:02:50.800
+Checks: a person decides. Photo beside design with an audit trail, each element’s design outline on the photo, and every confirm or dismiss logged. A second QR viewpoint makes a finding more certain.
 
 15
-00:02:15.600 --> 00:02:39.600
-Check as-built with live Gemini: it compares your view, the design rendered from the same pose with numbered marks, and the design outlines. Results are scored against what was planted, with severity set by fixed rules.
+00:02:51.200 --> 00:03:07.200
+The same check on the whole BIM model: tap a finding and its element lights up.
 
 16
-00:02:40.000 --> 00:02:49.000
-Gemini drafts the issue in the crew’s language, and a person edits and saves it.
+00:03:07.600 --> 00:03:20.600
+Under the hood: the device does the vision, Google Cloud does the judging. Cloud Run, Gemini 3.8 Flash, Cloud Firestore and Cloud Storage.
 
 17
-00:02:49.400 --> 00:03:03.400
-Under the hood: the phone does the vision; Gemini 3.8 Flash does the judging. Cloud Run runs the API, Cloud Firestore (through the Firebase Admin SDK) keeps check runs and issues, and Cloud Storage keeps the photos.
+00:03:21.000 --> 00:03:31.000
+Measured, not claimed: AR jitter of 0.02–0.2 px a frame on test videos; 137 of 140 planted mistakes found per view in a test scene; false alarms down from 17 to 11 in 990 comparisons with two looks; 20–30 s a check end to end. Demo-scene numbers, not accuracy on a real site.
 
 18
-00:03:03.800 --> 00:03:09.300
-Free to view, priced per field seat, pennies to run. Less rework, faster sign-off, safer sites.
+00:03:31.400 --> 00:03:46.400
+Business case: Singapore first. Paid per site. Cents a check. New projects of 5,000 m² and up must submit an IFC-SG model from 1 October 2026, so the design already exists.
 
 19
-00:03:09.700 --> 00:03:14.800
-Built by Wai Lin and Aung Nyein Chan (Michael). Try it at truesite-1067044308557.asia-southeast1.run.app.
+00:03:46.800 --> 00:03:53.300
+Team: Wai Lin, product and code; Aung Nyein Chan (Michael), architect, BIM model and field validation.
