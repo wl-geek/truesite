@@ -17,61 +17,65 @@ The problem: a column is missed, or cast in the wrong place. Nobody notices unti
 Why now: BIM is becoming the rule, and AI makes it work on site. Singapore requires BIM submissions for projects of 5,000 m² and up, yet construction is one of the least digitised industries (McKinsey). Unlike 360° capture, TrueSite judges each element on site.
 
 5
-00:00:28.700 --> 00:00:48.200
+00:00:28.700 --> 00:00:53.100
 What we built. One link, all of it live: Live AR, Ask Gemini, the virtual demo, the Gemini check, issue drafts, Checks, and the 3D model.
 
 6
-00:00:48.600 --> 00:00:55.700
-Live AR in the field: scan the printed code and the design locks on. The phone’s camera reads the code, TrueSite opens in the browser, and the code’s corners give the camera’s exact pose.
+00:00:53.500 --> 00:01:00.600
+Live AR in the field: scan the printed code and the design locks on. The phone’s camera reads the code, TrueSite opens in the browser, and the code’s corners give the camera’s exact pose. Real footage; turns slowed to 0.75×.
 
 7
-00:00:56.100 --> 00:01:03.000
-The building where it will stand, at life size: beams and trusses overhead, each column on its footing.
+00:01:01.000 --> 00:01:07.800
+The building where it will stand, at life size: beams and trusses overhead, each column on its footing. Turns slowed to 0.75×.
 
 8
-00:01:03.300 --> 00:01:13.100
+00:01:08.200 --> 00:01:18.000
 Tap any element: guardrail, column, footing, slab or beam lights up, with its type, size and material from the BIM model.
 
 9
-00:01:13.500 --> 00:01:21.000
-Same app on a tablet, at night: an iPad after dark, same code, same model.
+00:01:18.400 --> 00:01:28.400
+Same app on a tablet, at night: an iPad after dark, same code, same model. Tap a column for its BIM data. Walk and turns slowed to 0.75×.
 
 10
-00:01:21.400 --> 00:01:45.300
-The virtual demo, a simulated site to try it with no printing and no site visit. The site as built, overlay off; overlay on, the design over the build. Tap an element and ask Gemini: answers drawn only from its BIM data. Clutter mode puts props and people in the way, a stress test for the check.
+00:01:28.800 --> 00:01:48.300
+The virtual demo, a simulated site to try it with no printing and no site visit. The site as built, overlay off; overlay on, the design over the build. Tap an element and ask Gemini: answers drawn only from its BIM data.
 
 11
-00:01:45.700 --> 00:02:09.800
-Live Gemini check at P2. Each element is judged at its outline: first look, 2 of 3 found with 2 false alarms. Second look, a close-up of each mark: 2 of 3 found, no false alarms left. Findings are pinned on the element; severity is set by rules, not AI.
+00:01:48.700 --> 00:01:57.300
+Clutter mode, a stress test: pallets, props, scaffolding and people block the view. What Gemini can’t see, it marks “can’t judge”, never a guess. On the cluttered test site, 70 of 70 planted mistakes were still found per view over 20 live checks.
 
 12
-00:02:10.200 --> 00:02:23.800
-Gemini drafts the issue from the finding, in the crew’s language (Burmese here; eight languages in all). A person checks the draft and saves it.
+00:01:57.700 --> 00:02:21.800
+Live Gemini check at P2. Each element is judged at its outline: first look, 2 of 3 found with 2 false alarms. Second look, a close-up of each mark: 2 of 3 found, no false alarms left. Findings are pinned on the element; severity is set by rules, not AI.
 
 13
-00:02:24.200 --> 00:02:33.200
-Built for messy sites: clutter gets “can’t judge”, never “missing”; blurred or dark photos are checked first; distant elements are left for a nearer QR spot; when the two looks disagree the flag is dropped unless safety-critical; a busy Gemini is retried, then a lighter model; a person confirms or dismisses every verdict.
+00:02:22.200 --> 00:02:32.800
+Gemini drafts the issue from the finding, in the crew’s language (Burmese here; eight languages in all). A person checks the draft and saves it.
 
 14
-00:02:33.600 --> 00:02:50.800
-Checks: a person decides. Photo beside design with an audit trail, each element’s design outline on the photo, and every confirm or dismiss logged. A second QR viewpoint makes a finding more certain.
+00:02:33.200 --> 00:02:42.200
+Built for messy sites: clutter gets “can’t judge”, never “missing”; blurred or dark photos are checked first; distant elements are left for a nearer QR spot; when the two looks disagree the flag is dropped unless safety-critical; a busy Gemini is retried, then a lighter model; a person confirms or dismisses every verdict.
 
 15
-00:02:51.200 --> 00:03:07.200
-The same check on the whole BIM model: tap a finding and its element lights up.
+00:02:42.600 --> 00:02:59.800
+Checks: a person decides. Photo beside design with an audit trail, each element’s design outline on the photo, and every confirm or dismiss logged. A second QR viewpoint makes a finding more certain.
 
 16
-00:03:07.600 --> 00:03:20.600
-Under the hood: the device does the vision, Google Cloud does the judging. Cloud Run, Gemini 3.8 Flash, Cloud Firestore and Cloud Storage.
+00:03:00.200 --> 00:03:10.400
+A check’s findings on the whole BIM model: tap a finding and its element lights up. Orbit and pinch to zoom, on the iPad.
 
 17
-00:03:21.000 --> 00:03:31.000
-Measured, not claimed: AR jitter of 0.02–0.2 px a frame on ray-traced test videos; false alarms down from 17 to 11 in 990 comparisons with two looks; 20–30 s a check end to end with live Gemini; 137 of 140 planted mistakes found per view over 40 live checks in a simulated scene. Mistakes planted in a simulated site, so these are not accuracy on a real site. The pilot measures that.
+00:03:10.800 --> 00:03:22.300
+Under the hood: the device does the vision, Google Cloud does the judging. Cloud Run, Gemini 3.8 Flash, Cloud Firestore and Cloud Storage.
 
 18
-00:03:31.400 --> 00:03:46.400
-Business case: Singapore first. Paid per site. Cents a check. New projects of 5,000 m² and up must submit an IFC-SG model from 1 October 2026, so the design already exists.
+00:03:22.700 --> 00:03:34.200
+Measured, not claimed: AR jitter under 1 px from frame to frame on a stand (ray-traced test videos); false alarms down from 17 to 11 in 990 comparisons with two looks; 20–30 s a check end to end with live Gemini; 137 of 140 planted mistakes found per view over 40 live checks in a simulated scene. Mistakes planted in a simulated site, so these are not accuracy on a real site. The pilot measures that.
 
 19
-00:03:46.800 --> 00:03:53.300
+00:03:34.600 --> 00:03:49.600
+Business case: Singapore first. Paid per site. Cents a check. New projects of 5,000 m² and up must submit an IFC-SG model from 1 October 2026, so the design already exists.
+
+20
+00:03:50.000 --> 00:03:55.500
 Team: Wai Lin, product and code; Aung Nyein Chan (Michael), architect, BIM model and field validation.

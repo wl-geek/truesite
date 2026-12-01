@@ -32,7 +32,7 @@ export function AboutSection() {
         </div>
 
         <div className="about-parts">
-          <Part tag="AR" tone="ar" title="Live AR that stays on the code" stat="0.02–0.2 px" statNote="jitter from frame to frame (1–44 px before)">
+          <Part tag="AR" tone="ar" title="Live AR that stays on the code" stat="under 1 px" statNote="jitter from frame to frame, on a stand (1–44 px before)">
             <li>The code is read at full resolution, around where it last was.</li>
             <li>Motion sensors carry the model between reads; gravity keeps it level.</li>
             <li>Measured on ray-traced test videos with known camera positions.</li>
