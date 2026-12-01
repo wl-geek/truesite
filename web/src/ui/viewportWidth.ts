@@ -5,8 +5,11 @@
  * one, and an explicit viewport width equal to the window's makes it lay the page out again at the right width.
  *
  * Only on iPhones and iPads, only for that exact mismatch (the page at one side of the screen while the window is at
- * the other), and never while the person has zoomed in. Each correction is checked a moment later: if the page did
- * not come out at the window's width at 100%, the viewport is put back and that size is left alone.
+ * the other), and never while the person has zoomed in. Once a width is set it follows the window as the device
+ * turns. Each correction is checked: the page must be laid out at the window's width, at 100%. innerWidth is not
+ * part of that check, because in this bug it can keep the old width after the page is fixed. A correction that does
+ * not hold is put back, and that reading is not corrected again. A run of corrections faster than anyone can turn a
+ * device means something keeps undoing them: the viewport is put back and the fix stops.
  */
 export type ViewportReading = {
   innerWidth: number
@@ -48,22 +51,28 @@ export function withWidth(content: string, width: number): string {
   return /width\s*=\s*[^,;]+/i.test(content) ? content.replace(/width\s*=\s*[^,;]+/i, `width=${width}`) : `width=${width}, ${content}`
 }
 
-const SETTLE_MS = 250 // the window's own size updates arrive after the resize and orientation events
-const VERIFY_MS = 400
-/** More corrections than this within TRY_WINDOW_MS means something keeps undoing them: put the page back and stop. */
-const MAX_TRIES = 4
-const TRY_WINDOW_MS = 6_000
-
-export type ViewportFixState = { applied: number; rejected: string[]; last: string }
-
-/** Did the correction take: the page laid out at the window's width, at 100%, with the window agreeing? */
-export function corrected(r: ViewportReading & { visibleWidth: number }, width: number): boolean {
-  return near(r.scale, 1, 0.02) && near(r.innerWidth, width) && near(r.visibleWidth, width) && near(r.outerWidth, width)
+/**
+ * Did the correction hold: the page laid out (documentElement.clientWidth) at the window's width, at 100%? A page
+ * given a width wider than its real window comes out shrunk (scale under 1) in WebKit, which is what this catches.
+ */
+export function corrected(r: { scale: number; outerWidth: number; layoutWidth: number }, width: number): boolean {
+  return near(r.scale, 1, 0.02) && near(r.layoutWidth, width) && near(r.outerWidth, width)
 }
+
+const SETTLE_MS = 250 // the window's own size updates arrive after the resize and orientation events
+const POLL_MS = 1000 // in case the browser fires no event at all for the turn
+/** When to look again after a correction (ms after it): a busy page can take a moment to lay out again. */
+const VERIFY_AT_MS = [400, 900, 1800]
+/** More corrections than a person can cause by turning the device: something keeps undoing them. */
+const LOOP_LIMIT = 8
+const LOOP_WINDOW_MS = 8000
+
+export type ViewportFixState = { applied: number; rejected: string[]; last: string; stopped: boolean }
 
 /** Watches the window and corrects a stale page width (see above). Returns a function that stops and restores. */
 export function keepViewportWidth(win: Window = window): () => void {
   const doc = win.document
+  const root = doc.documentElement
   const meta = doc.querySelector<HTMLMetaElement>('meta[name="viewport"]')
   const nav = win.navigator
   const debug = new URLSearchParams(win.location?.search ?? '').has('vpdebug')
@@ -71,13 +80,12 @@ export function keepViewportWidth(win: Window = window): () => void {
   if (!active && !debug) return () => undefined
 
   const original = meta?.getAttribute('content') ?? ''
-  const state: ViewportFixState = { applied: 0, rejected: [], last: active ? 'watching' : 'not an iPhone or iPad: off' }
+  const state: ViewportFixState = { applied: 0, rejected: [], last: active ? 'watching' : 'not an iPhone or iPad: off', stopped: false }
   ;(win as unknown as { __viewportFix?: ViewportFixState }).__viewportFix = state
   let settle: ReturnType<typeof setTimeout> | undefined
   let verify: ReturnType<typeof setTimeout> | undefined
   let verifying = false
-  let gaveUp = false
-  let tries: number[] = []
+  let corrections: number[] = []
   const readout = debug ? debugReadout(win) : null
 
   const read = (): ViewportReading => ({
@@ -92,47 +100,64 @@ export function keepViewportWidth(win: Window = window): () => void {
     return doc.hidden || !!doc.fullscreenElement || !!d.webkitFullscreenElement
   }
   const show = () => readout?.(read(), state, meta?.getAttribute('content') ?? '(no viewport tag)')
+  const setWidth = (width: number) => {
+    meta?.setAttribute('content', withWidth(original, width))
+    // A numeric width can bring back double-tap zoom and its tap delay in WebKit; pinch zoom stays.
+    if (root?.style) root.style.touchAction = 'manipulation'
+    state.applied = width
+  }
   const putBack = () => {
     meta?.setAttribute('content', original)
+    if (root?.style) root.style.touchAction = ''
     state.applied = 0
   }
 
   const check = () => {
-    if (!active || !meta || busy() || verifying || gaveUp) return show()
+    if (!active || !meta || state.stopped || verifying || busy()) return show()
     const r = read()
     const width = staleViewportWidth(r, state.applied)
     const key = `${Math.round(r.outerWidth)}/${Math.round(r.innerWidth)}`
-    if (width === null || state.rejected.includes(key)) return show()
+    // A rejected reading is never corrected from scratch; a width already set still follows the window.
+    if (width === null || (state.applied === 0 && state.rejected.includes(key))) return show()
     const now = Date.now()
-    tries = tries.filter((t) => now - t < TRY_WINDOW_MS)
-    if (tries.length >= MAX_TRIES) {
+    corrections = corrections.filter((t) => now - t < LOOP_WINDOW_MS)
+    if (corrections.length >= LOOP_LIMIT) {
       putBack()
-      gaveUp = true
-      state.last = `stopped: ${MAX_TRIES} corrections in ${TRY_WINDOW_MS / 1000} s did not hold`
+      state.stopped = true
+      state.last = `stopped: ${LOOP_LIMIT} corrections in ${LOOP_WINDOW_MS / 1000} s, faster than anyone turns a device`
       return show()
     }
-    tries.push(now)
-    state.applied = width
+    corrections.push(now)
+    setWidth(width)
     state.last = `set width=${width} (window ${Math.round(r.outerWidth)}, page ${Math.round(r.innerWidth)})`
-    meta.setAttribute('content', withWidth(original, width))
+    verifyStep(width, key, 0)
+    show()
+  }
+
+  const verifyStep = (width: number, key: string, step: number, shrunkBefore = false) => {
     verifying = true
     clearTimeout(verify)
     verify = setTimeout(() => {
-      verifying = false
       const after = read()
-      if (corrected({ ...after, visibleWidth: win.visualViewport?.width ?? after.innerWidth }, width)) {
-        state.last += ': fixed'
-      } else {
-        // Not the stale-width case after all: the page came out zoomed out, at another width, or the window moved
-        // with it. Put it back and leave this size alone.
-        putBack()
-        state.rejected.push(key)
-        state.last += `: put back (page ${Math.round(after.innerWidth)}, window ${Math.round(after.outerWidth)}, ${after.scale.toFixed(2)}x)`
+      const layoutWidth = root?.clientWidth ?? 0
+      const done = (note: string) => {
+        verifying = false
+        state.last += note
+        show()
+        schedule() // anything that changed while this was being checked
       }
-      show()
-    }, VERIFY_MS)
-    show()
+      if (!near(after.outerWidth, width)) return done(': the window changed meanwhile, following it')
+      if (corrected({ ...after, layoutWidth }, width)) return done(': fixed')
+      // Laid out at the width but shrunk to fit, twice: the window really is narrower. Not laid out yet: wait longer.
+      const shrunk = near(layoutWidth, width) && after.scale < 0.98
+      if (step + 1 < VERIFY_AT_MS.length && !(shrunk && shrunkBefore)) return verifyStep(width, key, step + 1, shrunk)
+      // The window stayed put and the page still isn't at its width at 100%: not the stale-width case. Put it back.
+      putBack()
+      state.rejected.push(key)
+      done(`: put back (layout ${Math.round(layoutWidth)}, window ${Math.round(after.outerWidth)}, ${after.scale.toFixed(2)}x)`)
+    }, VERIFY_AT_MS[step] - (step > 0 ? VERIFY_AT_MS[step - 1] : 0))
   }
+
   const schedule = () => {
     clearTimeout(settle)
     settle = setTimeout(check, SETTLE_MS)
@@ -147,14 +172,14 @@ export function keepViewportWidth(win: Window = window): () => void {
   win.screen?.orientation?.addEventListener?.('change', schedule, opts)
   doc.addEventListener('visibilitychange', schedule, opts)
   schedule()
-  const poll = debug ? setInterval(show, 1000) : undefined
+  const poll = setInterval(check, POLL_MS)
 
   return () => {
     off.abort()
     clearTimeout(settle)
     clearTimeout(verify)
     clearInterval(poll)
-    if (state.applied && meta) meta.setAttribute('content', original)
+    if (state.applied) putBack()
   }
 }
 

@@ -52,14 +52,13 @@ describe('staleViewportWidth', () => {
 })
 
 describe('corrected', () => {
-  const after = (innerWidth: number, outerWidth: number, scale: number, visibleWidth: number) => ({ ...reading(innerWidth, outerWidth, scale), visibleWidth })
-  it('holds when the page, the visible area and the window all agree at 100%', () => {
-    expect(corrected(after(1366, 1366, 1, 1366), 1366)).toBe(true)
+  it('holds when the page is laid out at the window width, at 100%', () => {
+    expect(corrected({ scale: 1, layoutWidth: 1366, outerWidth: 1366 }, 1366)).toBe(true)
   })
-  it('does not hold when the page came out zoomed out (WebKit), wider than what shows (Chromium), or the window moved', () => {
-    expect(corrected(after(1366, 1024, 0.75, 1366), 1366)).toBe(false)
-    expect(corrected(after(852, 393, 1, 393), 852)).toBe(false)
-    expect(corrected(after(1366, 1024, 1, 1366), 1366)).toBe(false)
+  it('does not hold when the page came out shrunk, at another width, or the window is not that wide', () => {
+    expect(corrected({ scale: 0.75, layoutWidth: 1366, outerWidth: 1366 }, 1366)).toBe(false)
+    expect(corrected({ scale: 1, layoutWidth: 1024, outerWidth: 1366 }, 1366)).toBe(false)
+    expect(corrected({ scale: 1, layoutWidth: 1366, outerWidth: 1024 }, 1366)).toBe(false)
   })
 })
 
@@ -87,20 +86,33 @@ describe('withWidth', () => {
 const ORIGINAL = 'width=device-width, initial-scale=1.0, viewport-fit=cover'
 const IPAD_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15'
 
-/** A window whose page width the test controls, as the browser would after each viewport change. */
-function fakeWindow(opts: { ua?: string; touch?: number; inner: number; outer: number; scale?: number; search?: string }) {
+/**
+ * A small model of the browser. `view`: how wide the page really shows; `outer`: the window width it reports;
+ * `device`: what width=device-width resolves to (stale in the Chrome bug); `staleInner`: innerWidth keeps reporting
+ * that stale width; `ignoreMeta`: the page has not been laid out again yet. A page laid out wider than it shows is
+ * shrunk to fit, as WebKit does.
+ */
+type Browser = { view: number; outer: number; device: number; staleInner: boolean; ignoreMeta: boolean; zoom: number }
+const CHROME_STUCK: Browser = { view: 1366, outer: 1366, device: 1024, staleInner: true, ignoreMeta: false, zoom: 1 }
+
+function fakeWindow(start: Partial<Browser> = {}, opts: { ua?: string; touch?: number; screen?: [number, number] } = {}) {
+  const b: Browser = { ...CHROME_STUCK, ...start }
   let content = ORIGINAL
+  const explicit = () => { const m = /width=(\d+)/.exec(content); return m && !b.ignoreMeta ? Number(m[1]) : null }
+  const layout = () => explicit() ?? b.device
+  const scale = () => (layout() > b.view ? b.view / layout() : 1) * b.zoom
   const winListeners = new Map<string, () => void>()
   const docListeners = new Map<string, () => void>()
   const meta = { getAttribute: () => content, setAttribute: (_: string, v: string) => { content = v } }
+  const root = { style: { touchAction: '' }, get clientWidth() { return layout() } }
   const win = {
-    innerWidth: opts.inner,
-    outerWidth: opts.outer,
+    get innerWidth() { return b.staleInner ? b.device : Math.round(b.view / scale()) },
+    get outerWidth() { return b.outer },
     innerHeight: 900,
     outerHeight: 1000,
-    visualViewport: { scale: opts.scale ?? 1, addEventListener: () => undefined },
-    screen: { width: 1024, height: 1366 },
-    location: { search: opts.search ?? '' },
+    visualViewport: { get scale() { return scale() }, addEventListener: () => undefined },
+    screen: { width: opts.screen?.[0] ?? 1024, height: opts.screen?.[1] ?? 1366 },
+    location: { search: '' },
     navigator: { userAgent: opts.ua ?? IPAD_UA, maxTouchPoints: opts.touch ?? 5 },
     addEventListener: (t: string, f: () => void, o?: { signal?: AbortSignal }) => {
       winListeners.set(t, f)
@@ -109,6 +121,7 @@ function fakeWindow(opts: { ua?: string; touch?: number; inner: number; outer: n
     document: {
       hidden: false,
       fullscreenElement: null,
+      documentElement: root,
       querySelector: () => meta,
       addEventListener: (t: string, f: () => void, o?: { signal?: AbortSignal }) => {
         docListeners.set(t, f)
@@ -116,115 +129,182 @@ function fakeWindow(opts: { ua?: string; touch?: number; inner: number; outer: n
       },
     },
   }
-  return { win, content: () => content, winListeners, docListeners }
+  const turn = (view: number, device = b.device) => { Object.assign(b, { view, outer: view, device }); winListeners.get('resize')?.() }
+  return { b, win, root, turn, content: () => content, winListeners, docListeners, start: () => keepViewportWidth(win as unknown as Window) }
 }
-const state = (w: unknown) => (w as { __viewportFix: { applied: number; rejected: string[]; last: string } }).__viewportFix
+const state = (w: unknown) => (w as { __viewportFix: { applied: number; rejected: string[]; last: string; stopped: boolean } }).__viewportFix
+const w = (n: number) => `width=${n}, initial-scale=1.0, viewport-fit=cover`
 
 describe('keepViewportWidth', () => {
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { vi.useRealTimers() })
 
-  it('lays a stale page out at the window width, and keeps it when the page then matches', () => {
-    const f = fakeWindow({ inner: 1024, outer: 1366 })
-    keepViewportWidth(f.win as unknown as Window)
+  it('Chrome stuck at 1024 in a 1366 window: lays the page out at 1366, even though innerWidth keeps saying 1024', () => {
+    const f = fakeWindow()
+    f.start()
     vi.advanceTimersByTime(250)
-    expect(f.content()).toBe('width=1366, initial-scale=1.0, viewport-fit=cover')
-    f.win.innerWidth = 1366 // the browser lays the page out again
+    expect(f.content()).toBe(w(1366))
+    expect(f.win.innerWidth).toBe(1024) // still stale
     vi.advanceTimersByTime(400)
-    expect(f.content()).toBe('width=1366, initial-scale=1.0, viewport-fit=cover')
+    expect(state(f.win).last).toMatch(/fixed$/)
+    expect(f.root.style.touchAction).toBe('manipulation') // no double-tap zoom back with a numeric width
+    vi.advanceTimersByTime(5000)
+    expect(f.content()).toBe(w(1366))
+  })
+
+  it('follows the window as the device turns back and forth', () => {
+    const f = fakeWindow()
+    f.start()
+    vi.advanceTimersByTime(700)
+    f.turn(1024) // portrait: the 1366 page is shrunk into the 1024 window until corrected
+    vi.advanceTimersByTime(250)
+    expect(f.content()).toBe(w(1024))
+    vi.advanceTimersByTime(400)
+    expect(state(f.win).last).toMatch(/fixed$/)
+    f.turn(1366)
+    vi.advanceTimersByTime(650)
+    expect(f.content()).toBe(w(1366))
     expect(state(f.win).last).toMatch(/fixed$/)
   })
 
-  it('follows the window when the device is turned back', () => {
-    const f = fakeWindow({ inner: 1024, outer: 1366 })
-    keepViewportWidth(f.win as unknown as Window)
+  it('a turn back while a correction is being checked is followed, not taken as a failure', () => {
+    const f = fakeWindow()
+    f.start()
+    vi.advanceTimersByTime(250) // width=1366 set, being checked
+    f.turn(1024)
+    vi.advanceTimersByTime(400) // the check sees the window moved: follow it
     vi.advanceTimersByTime(250)
-    f.win.innerWidth = 1366
+    expect(f.content()).toBe(w(1024))
     vi.advanceTimersByTime(400)
-    // Turned back to portrait: the window is 1024 again, and WebKit fits the 1366 page into it.
-    Object.assign(f.win, { innerWidth: 1366, outerWidth: 1024, visualViewport: { scale: 0.75, addEventListener: () => undefined } })
-    f.winListeners.get('resize')!()
-    vi.advanceTimersByTime(250)
-    expect(f.content()).toBe('width=1024, initial-scale=1.0, viewport-fit=cover')
+    expect(state(f.win).rejected).toEqual([])
+    f.turn(1366) // and the landscape case is still corrected afterwards
+    vi.advanceTimersByTime(650)
+    expect(f.content()).toBe(w(1366))
   })
 
-  it('puts the viewport back when the correction does not give a 100% page at the window width, and leaves that size alone', () => {
-    const f = fakeWindow({ inner: 1024, outer: 1366 })
-    keepViewportWidth(f.win as unknown as Window)
+  it('a reading on the left-alone list still lets a width already set follow the window', () => {
+    const f = fakeWindow()
+    f.start()
+    vi.advanceTimersByTime(700)
+    state(f.win).rejected.push('1024/1024') // as if that reading had failed once before
+    f.turn(1024)
     vi.advanceTimersByTime(250)
-    expect(f.content()).toMatch(/^width=1366/)
-    // The window really was 1024 wide: the 1366 page comes out zoomed out.
-    Object.assign(f.win, { innerWidth: 1366, visualViewport: { scale: 0.75, addEventListener: () => undefined } })
-    vi.advanceTimersByTime(400)
+    expect(f.content()).toBe(w(1024)) // never left shrunk at 75%
+  })
+
+  it('waits for a busy page to lay out again before judging the correction', () => {
+    const f = fakeWindow({ ignoreMeta: true })
+    f.start()
+    vi.advanceTimersByTime(250)
+    expect(f.content()).toBe(w(1366))
+    vi.advanceTimersByTime(500) // first look at 400 ms: not laid out yet
+    f.b.ignoreMeta = false // laid out at about 750 ms
+    vi.advanceTimersByTime(500) // second look at 900 ms
+    expect(state(f.win).last).toMatch(/fixed$/)
+    expect(state(f.win).rejected).toEqual([])
+  })
+
+  it('puts the viewport back when the page comes out shrunk (the window really is narrower), and leaves that reading alone', () => {
+    // A window that reports 1366 while the page really shows 1024 wide (not the Chrome bug).
+    const f = fakeWindow({ view: 1024, outer: 1366, device: 1024, staleInner: false })
+    f.start()
+    vi.advanceTimersByTime(250)
+    expect(f.content()).toBe(w(1366))
+    vi.advanceTimersByTime(400) // first look: laid out at 1366 but shrunk to 0.75
+    expect(f.content()).toBe(w(1366))
+    vi.advanceTimersByTime(500) // second look, still shrunk: put back at once, not left showing for long
     expect(f.content()).toBe(ORIGINAL)
+    expect(f.root.style.touchAction).toBe('')
     expect(state(f.win).rejected).toEqual(['1366/1024'])
-    // Back to the same readings: no second try, so no flicker loop.
-    Object.assign(f.win, { innerWidth: 1024, visualViewport: { scale: 1, addEventListener: () => undefined } })
+    vi.advanceTimersByTime(10_000) // polls and events: never tried again, no flicker
     f.winListeners.get('resize')!()
     vi.advanceTimersByTime(1000)
     expect(f.content()).toBe(ORIGINAL)
   })
 
-  it('never loops when the window reading moves with each correction: a reading that did not hold is left alone', () => {
-    // As in Chromium's phone emulation with a stubbed window: the page follows the viewport, the window flips with it.
-    const f = fakeWindow({ inner: 393, outer: 852 })
-    Object.defineProperty(f.win, 'innerWidth', { get: () => (f.content().startsWith('width=852') ? 852 : 393) })
-    Object.defineProperty(f.win, 'outerWidth', { get: () => (f.win.innerWidth === 393 ? 852 : 393) })
-    Object.assign(f.win, { screen: { width: 393, height: 852 } })
-    keepViewportWidth(f.win as unknown as Window)
-    for (let i = 0; i < 20; i++) {
-      vi.advanceTimersByTime(250)
-      f.winListeners.get('resize')!()
+  it('a person turning the device quickly never switches the fix off', () => {
+    const f = fakeWindow()
+    f.start()
+    vi.advanceTimersByTime(700)
+    for (let i = 0; i < 6; i++) {
+      f.turn(i % 2 === 0 ? 1024 : 1366)
+      vi.advanceTimersByTime(1300)
     }
-    expect(f.content()).toBe(ORIGINAL)
-    expect(state(f.win).rejected).toEqual(['852/393'])
+    expect(state(f.win).stopped).toBe(false)
+    expect(f.content()).toBe(w(1366)) // six turns from landscape: back in landscape
+    expect(state(f.win).last).toMatch(/fixed$/)
   })
 
-  it('stops for good after four corrections in six seconds, and puts the page back', () => {
-    const f = fakeWindow({ inner: 1024, outer: 1366 })
-    keepViewportWidth(f.win as unknown as Window)
-    const widths = [1366, 1024, 1366, 1024, 1366]
-    for (const [i, w] of widths.entries()) {
-      // Each correction holds, then the window changes again at once.
-      Object.assign(f.win, { innerWidth: i === 0 ? 1024 : widths[i - 1], outerWidth: w, visualViewport: { scale: 1, addEventListener: () => undefined } })
-      f.winListeners.get('resize')!()
-      vi.advanceTimersByTime(250)
-      f.win.innerWidth = w
-      vi.advanceTimersByTime(400)
-    }
-    expect(state(f.win).last).toMatch(/^stopped/)
+  it('stops for good when the window reading moves with each correction, and puts the page back', () => {
+    // As in Chromium's phone emulation with a stubbed window: each correction flips the reported window width.
+    const f = fakeWindow({ view: 393, device: 393, staleInner: false }, { screen: [393, 852] })
+    Object.defineProperty(f.b, 'outer', { get: () => (f.win.innerWidth === 393 ? 852 : 393) })
+    f.b.view = 1e6 // never shrink: the page always shows at its layout width
+    Object.defineProperty(f.win, 'innerWidth', { get: () => (f.content().startsWith('width=852') ? 852 : 393) })
+    f.start()
+    vi.advanceTimersByTime(8000)
+    expect(state(f.win).stopped).toBe(true)
+    expect(f.content()).toBe(ORIGINAL)
+    vi.advanceTimersByTime(20_000)
+    expect(f.content()).toBe(ORIGINAL)
+  })
+
+  it('catches the stale width on its regular check, even when the browser fires no event for the turn', () => {
+    const f = fakeWindow({ view: 1024, outer: 1024, device: 1024 })
+    f.start()
+    vi.advanceTimersByTime(2000)
+    expect(f.content()).toBe(ORIGINAL)
+    Object.assign(f.b, { view: 1366, outer: 1366 }) // turned, no event, device-width stays 1024
+    vi.advanceTimersByTime(1000)
+    expect(f.content()).toBe(w(1366))
+  })
+
+  it('never acts while the person is zoomed in', () => {
+    const f = fakeWindow({ zoom: 1.334 })
+    f.start()
+    vi.advanceTimersByTime(5000)
     expect(f.content()).toBe(ORIGINAL)
   })
 
   it('does nothing while the page is hidden; checks again when it is shown', () => {
-    const f = fakeWindow({ inner: 1024, outer: 1366 })
+    const f = fakeWindow()
     f.win.document.hidden = true
-    keepViewportWidth(f.win as unknown as Window)
-    vi.advanceTimersByTime(1000)
+    f.start()
+    vi.advanceTimersByTime(3000)
     expect(f.content()).toBe(ORIGINAL)
     f.win.document.hidden = false
     f.docListeners.get('visibilitychange')!()
     vi.advanceTimersByTime(250)
-    expect(f.content()).toMatch(/^width=1366/)
+    expect(f.content()).toBe(w(1366))
+  })
+
+  it('leaves a page that already fits alone (Safari)', () => {
+    const f = fakeWindow({ view: 1366, outer: 1366, device: 1366, staleInner: false })
+    f.start()
+    f.turn(1024, 1024)
+    vi.advanceTimersByTime(5000)
+    expect(f.content()).toBe(ORIGINAL)
+    expect(state(f.win).last).toBe('watching')
   })
 
   it('is off on a laptop or PC, even with the same numbers', () => {
-    const f = fakeWindow({ inner: 1024, outer: 1366, touch: 0 })
-    keepViewportWidth(f.win as unknown as Window)
-    vi.advanceTimersByTime(1000)
+    const f = fakeWindow({}, { touch: 0 })
+    f.start()
+    vi.advanceTimersByTime(5000)
     expect(f.content()).toBe(ORIGINAL)
     expect(f.winListeners.size).toBe(0)
   })
 
   it('stops listening and restores the original viewport when stopped', () => {
-    const f = fakeWindow({ inner: 1024, outer: 1366 })
-    const stop = keepViewportWidth(f.win as unknown as Window)
-    vi.advanceTimersByTime(250)
-    f.win.innerWidth = 1366
-    vi.advanceTimersByTime(400)
+    const f = fakeWindow()
+    const stop = f.start()
+    vi.advanceTimersByTime(700)
     stop()
     expect(f.content()).toBe(ORIGINAL)
+    expect(f.root.style.touchAction).toBe('')
     expect(f.winListeners.size).toBe(0)
     expect(f.docListeners.size).toBe(0)
+    vi.advanceTimersByTime(5000)
+    expect(f.content()).toBe(ORIGINAL)
   })
 })
