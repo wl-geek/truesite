@@ -50,7 +50,7 @@ export function HomePage() {
                 <span className="home-cta-note">The quickest way to try it&nbsp;· <span className="nowrap">no printing, no site visit</span></span>
               </div>
             </div>
-            <a href="/#demo" className="home-watch" onClick={jumpTo('demo')}><Icon name="play" />Watch the demo video (3:32)</a>
+            <a href="/#demo" className="home-watch" onClick={jumpTo('demo')}><Icon name="play" />Watch the demo video (3:46)</a>
             <ul className="home-proof" aria-label="Highlights">
               <li><Icon name="check" />No app to install</li>
               <li><Icon name="check" />Made for phones and tablets</li>
@@ -69,7 +69,7 @@ export function HomePage() {
       <section id="demo" className="home-section home-wrap" aria-labelledby="demo-title">
         <div className="home-section-head">
           <div>
-            <p className="home-kicker">Demo video · 3:32</p>
+            <p className="home-kicker">Demo video · 3:46</p>
             <h2 id="demo-title">TrueSite, end to end</h2>
             <p className="home-sub">
               Live AR filmed in a park on an iPhone (17 October) and outdoors at night on an iPad Air 13-inch (30 November), then live Gemini checks in the virtual demo.
@@ -84,7 +84,7 @@ export function HomePage() {
           <a className="btn" href="/media/TrueSite-deck.pdf" download><Icon name="download" />Download the pitch deck</a>
           <span>PDF · 16 slides: the problem, the product, the architecture and the business case</span>
           <a className="btn btn-youtube" href={DEMO_YOUTUBE_URL} target="_blank" rel="noopener noreferrer"><Icon name="play" />Watch the demo on YouTube</a>
-          <span>The same 3:32 video, public on YouTube</span>
+          <span>The same 3:46 video, public on YouTube</span>
         </div>
       </section>
 
