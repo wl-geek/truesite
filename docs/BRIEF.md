@@ -20,7 +20,7 @@ Read this first, then `DEVELOPMENT.md` (how to work), the [design spec](specs/20
 
 **Deliverables:**
 - a working URL **deployed on Google Cloud** (Cloud Run)
-- a demo video of **3 to 4 minutes** (ours is 3:15: https://youtu.be/M8zh02kMtk4)
+- a demo video of **3 to 4 minutes** (ours is 3:56: https://youtu.be/Vt63z7iUrL8; the 18 Oct entry used a 3:15 cut)
 - a **public GitHub repo**
 - a **deck PDF covering the solution architecture and the business case**
 
