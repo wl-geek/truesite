@@ -47,10 +47,10 @@ Source deploys build as the Compute Engine default service account with `roles/r
 
 ## Abuse and cost controls
 
-- **Per-IP limits** (sliding window, per Cloud Run instance, client IP taken from the right-most `X-Forwarded-For` entry so it cannot be forged): 30 checks, 30 questions, issue drafts and site reports together, and 30 saved issues an hour on the deployed service.
-- **Daily caps** across all users, counted atomically in Firestore: 300 checks, and 300 questions, issue drafts and site reports together. If the counter can't be read, the request is refused (fail closed) before any model call.
+- **Per-IP limits** (sliding window, per Cloud Run instance, client IP taken from the right-most `X-Forwarded-For` entry so it cannot be forged): 60 checks, 30 questions, issue drafts and site reports together, and 30 saved issues an hour on the deployed service (the check limit is raised from 30 for the judging window).
+- **Daily caps** across all users, counted atomically in Firestore: 600 checks (raised from 300 for the judging window), and 300 questions, issue drafts and site reports together. If the counter can't be read, the request is refused (fail closed) before any model call.
 - **Uploads:** JPEG or PNG only (magic bytes checked), at most 4 MB and 4 megapixels per image (the size is read from the header, before any decoding), and 13 MB per request, counted while the body streams in. At most 100 saved issues per session.
-- **Spend:** at most 2 Cloud Run instances, and a billing budget alert.
+- **Spend:** at most 2 Cloud Run instances and the daily caps above; `make setup` also creates a billing budget alert when it is given the billing account.
 - **Model input and output are untrusted.** Gemini has no tools and no write access. Its output is schema-checked and repaired, element references must match the request, severity is set by code, and text in a photo is treated as scenery.
 
 ## Web and container hardening
@@ -61,4 +61,4 @@ Source deploys build as the Compute Engine default service account with `roles/r
 
 ## Dependencies
 
-Every dependency is pinned in a lockfile (`uv.lock`, `package-lock.json`), and the image installs from a hash-pinned `server/requirements.txt` that a test keeps in step with `server/uv.lock`. Dependabot proposes updates weekly for npm, uv and GitHub Actions ([config](.github/dependabot.yml)), and the packages were checked on 26 Nov 2026: `pip-audit` found no known vulnerabilities in the server's packages, and `npm audit` none in the web app's runtime packages or the end-to-end suite's. Its 9 high findings are all under `puppeteer-core`, a development tool that makes the ready-made sample photos (`web/scripts/make-samples.mjs`) and is not in the image.
+Every dependency is pinned in a lockfile (`uv.lock`, `package-lock.json`), and the image installs from a hash-pinned `server/requirements.txt` that a test keeps in step with `server/uv.lock`. Dependabot proposes updates weekly for npm, uv and GitHub Actions ([config](.github/dependabot.yml)), and the packages were checked on 2 Dec 2026: `pip-audit` found no known vulnerabilities in the server's packages, and `npm audit` none in the web app's runtime packages or the end-to-end suite's. Its 10 high findings are all under `puppeteer-core`, a development tool that makes the ready-made sample photos (`web/scripts/make-samples.mjs`) and is not in the image.

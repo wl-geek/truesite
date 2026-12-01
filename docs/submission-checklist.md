@@ -1,6 +1,6 @@
-# Submission checklist (planning document, 16–17 Oct 2026)
+# Submission checklist (planning document, 16–17 Oct 2026, kept for history)
 
-> Status on 18 Oct: submitted with the deployed service, the 3:15 demo video (https://youtu.be/M8zh02kMtk4), the deck (`docs/TrueSite-deck.pdf`) and this repository. The boxes below are the plan as written before submission; the README has the current results.
+> Status on 18 Oct: submitted with the deployed service, the 3:15 demo video (https://youtu.be/M8zh02kMtk4), the deck (`docs/TrueSite-deck.pdf`) and this repository. The boxes below are the plan as written before submission; the README has the current results. For the Grand Finale (4 Dec) the video is the 3:56 cut, https://youtu.be/Vt63z7iUrL8, and the deployed limits are 60 checks per IP per hour and 600 a day.
 
 ## App
 - [ ] The deployed Cloud Run URL works while signed out on iPhone Safari, Android Chrome and desktop Chrome.
