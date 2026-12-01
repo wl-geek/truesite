@@ -39,7 +39,7 @@ export function HomePage() {
             <p className="home-eyebrow">AR × BIM × AI for construction</p>
             <h1 id="home-title"><span>See the design where you build.</span>{' '}<span>Check the build against it.</span></h1>
             <p className="home-lede">
-              Scan a QR code and the BIM model appears on site at true scale, through your phone's camera. Tap{' '}
+              Scan a QR code and the BIM model appears on site at true scale, through the camera of a phone or tablet. Tap{' '}
               <strong>Check as-built</strong> and Gemini compares what is built with the design, pins the differences and
               drafts the issue.
             </p>
@@ -50,10 +50,10 @@ export function HomePage() {
                 <span className="home-cta-note">The quickest way to try it&nbsp;· <span className="nowrap">no printing, no site visit</span></span>
               </div>
             </div>
-            <a href="/#demo" className="home-watch" onClick={jumpTo('demo')}><Icon name="play" />Watch the demo video (3:15)</a>
+            <a href="/#demo" className="home-watch" onClick={jumpTo('demo')}><Icon name="play" />Watch the demo video (3:53)</a>
             <ul className="home-proof" aria-label="Highlights">
               <li><Icon name="check" />No app to install</li>
-              <li><Icon name="check" />Made for smartphones</li>
+              <li><Icon name="check" />Made for phones and tablets</li>
               <li><Icon name="check" />Gemini on Google Cloud</li>
             </ul>
           </div>
@@ -63,16 +63,16 @@ export function HomePage() {
 
       <div className="home-theme">
         <p className="home-wrap"><span className="home-theme-tag">Future of Work</span>
-          Future of Work on site: the design on every crew phone, and a Gemini check before the pour.</p>
+          Future of Work on site: the design on every crew's phone or tablet, and a Gemini check before the pour.</p>
       </div>
 
       <section id="demo" className="home-section home-wrap" aria-labelledby="demo-title">
         <div className="home-section-head">
           <div>
-            <p className="home-kicker">Demo video · 3:15</p>
+            <p className="home-kicker">Demo video · 3:53</p>
             <h2 id="demo-title">TrueSite, end to end</h2>
             <p className="home-sub">
-              Real footage from our iPhone field test on 17 October, then a live Gemini check in the virtual demo.
+              Live AR filmed in a park on an iPhone (17 October) and outdoors at night on an iPad Air 13-inch (30 November), then live Gemini checks in the virtual demo.
             </p>
           </div>
         </div>
@@ -82,9 +82,9 @@ export function HomePage() {
         </video>
         <div className="home-deck">
           <a className="btn" href="/media/TrueSite-deck.pdf" download><Icon name="download" />Download the pitch deck</a>
-          <span>PDF · 15 slides: the problem, the product, the architecture and the business case</span>
+          <span>PDF · 16 slides: the problem, the product, the architecture and the business case</span>
           <a className="btn btn-youtube" href={DEMO_YOUTUBE_URL} target="_blank" rel="noopener noreferrer"><Icon name="play" />Watch the demo on YouTube</a>
-          <span>The same 3:15 video, public on YouTube</span>
+          <span>The same 3:53 video, public on YouTube</span>
         </div>
       </section>
 
@@ -126,13 +126,13 @@ export function HomePage() {
             </div>
           </div>
           <p className="home-device"><Icon name="phone" />
-            <span><strong>Made for smartphones.</strong> Use your phone for the best experience; a tablet works too.</span>
+            <span><strong>Made for phones and tablets.</strong> Any recent phone or tablet works, in the browser.</span>
           </p>
 
           <div className="live-onsite">
             <div className="live-onsite-top">
               <div className="live-onsite-copy">
-                <span className="home-card-tag">Main feature · field-tested on iPhone</span>
+                <span className="home-card-tag">Main feature · field-tested on iPad and iPhone</span>
                 <h3 className="live-onsite-title">Life size 1:1 on site</h3>
                 <p className="live-onsite-lead">
                   Stand at a code on site and the design stands around you at full size, lined up with where it will be
@@ -193,7 +193,7 @@ export function HomePage() {
                   <li>Print on US Letter at <strong>100%</strong> (not "Fit") and measure the check bar: it must read 10.0 cm.</li>
                   <li>Mount each sheet flat on a board, code centre <strong>{CODE_HEIGHT_M.toFixed(2)} m</strong> above the ground, board vertical.</li>
                   <li>Set out from point O with the layout plan. Square each board to its grid line: 1° off swings the far end about 20 cm.</li>
-                  <li>Mark the X <strong>{STAND_OFF_M} m</strong> in front of each code. Calibrate your phone once in <strong>Setup</strong>.</li>
+                  <li>Mark the X <strong>{STAND_OFF_M} m</strong> in front of each code. Calibrate each phone or tablet once in <strong>Setup</strong>.</li>
                 </ul>
               </div>
             </details>
@@ -250,12 +250,12 @@ export function HomePage() {
             <p>
               When you tap <strong>Check as-built</strong>, TrueSite takes your view as the site photo, renders the BIM
               design from exactly the same spot, and Gemini compares the two: model against model. In the product the
-              photo comes from the phone's camera on the real site; everything else is the same.
+              photo comes from the device's camera on the real site; everything else is the same.
             </p>
           </div>
           <ol className="sim-steps">
             <li><strong>Pick a QR spot.</strong> You stand on its X, where the sheet's code places you in the model.</li>
-            <li><strong>Look around.</strong> Drag, or turn your phone. You stay on the spot, as you would on site.</li>
+            <li><strong>Look around.</strong> Drag, or turn your phone or tablet. You stay on the spot, as you would on site.</li>
             <li><strong>Check as-built.</strong> Gemini pins what's off on your view; Draft issue turns a finding into an issue.</li>
             <li><strong>Go again from a second spot.</strong> Switch spots at the top of the demo. TrueSite compares the two viewpoints, and <Link to="/checks">Checks</Link> keeps every finding for you to confirm or dismiss.</li>
           </ol>

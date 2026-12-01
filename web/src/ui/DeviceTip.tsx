@@ -19,7 +19,7 @@ type Props = {
 }
 
 /**
- * Shown every time live AR is opened on a laptop or PC, and it stays: live AR needs a tablet's or phone's camera and
+ * Shown every time live AR is opened on a laptop or PC, and it stays: live AR needs a phone's or tablet's camera and
  * motion sensors, so a computer can't use it. Step 1 hands this page over to a phone by QR; step 2 gives the
  * matching sheet to print and scan. "Back to home" (or Escape) leaves for the start page; nothing opens the live view.
  * It waits for the sheet to load, so it never covers a broken link and hands that to a phone (audit C-29), and it
@@ -43,12 +43,11 @@ export function DeviceTip({ url, anchor, virtualHref, onLeave }: Props) {
         <p className="dt-step" aria-live="polite">Step {step} of 2</p>
         {step === 1 ? (
           <>
-            <h2 id="dt-title">Open live AR on your smartphone</h2>
-            <p>Live AR needs a phone's camera and motion sensors, so it doesn't run on a laptop or PC. Use your smartphone for
-              the best experience; a tablet works too.</p>
+            <h2 id="dt-title">Open live AR on a phone or tablet</h2>
+            <p>Live AR needs the camera and motion sensors of a phone or tablet, so it doesn't run on a laptop or PC.</p>
             <div className="dt-handoff">
               <img src={qr} width="132" height="132" alt="QR code for this live view" />
-              <p><strong>Scan this code with your smartphone.</strong> This live view opens there.</p>
+              <p><strong>Scan this code with your phone or tablet.</strong> This live view opens there.</p>
             </div>
             <div className="dt-actions">
               <button type="button" className="btn btn-accent" ref={primary as RefObject<HTMLButtonElement>} onClick={() => setStep(2)}>

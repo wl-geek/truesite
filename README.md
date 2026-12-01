@@ -6,7 +6,7 @@ Google Cloud AI Builder Cup 2026 (JAPAC) · Theme: **Future of Work & Enterprise
 
 **Live demo:** [truesite-1067044308557.asia-southeast1.run.app](https://truesite-1067044308557.asia-southeast1.run.app) · nothing to install: it runs in the phone's browser.
 
-**Demo video (3:15):** [YouTube](https://youtu.be/M8zh02kMtk4) · also [on the start page](https://truesite-1067044308557.asia-southeast1.run.app/#demo) ([MP4](web/public/media/truesite-demo.mp4)) · **Deck:** [TrueSite-deck.pdf](docs/TrueSite-deck.pdf) (also a download on the start page)
+**Demo video (3:53):** [YouTube](https://youtu.be/M8zh02kMtk4) · also [on the start page](https://truesite-1067044308557.asia-southeast1.run.app/#demo) ([MP4](web/public/media/truesite-demo.mp4)) · **Deck:** [TrueSite-deck.pdf](docs/TrueSite-deck.pdf) (also a download on the start page)
 
 ---
 
@@ -58,7 +58,7 @@ flowchart LR
    - with the motion sensors on, sensor fusion (`web/src/scene/fusion.ts`): the code's orientation in the world is averaged over many views, and every frame is posed from it and the device rotation at that frame, so the model holds still instead of shaking with the QR noise.
 3. **Overlay.** The model is drawn at true scale: 1:1 on the upright site sheets P1–P4, and at the sheet's own scale on a desk code (1:100 on the site's D1). It is levelled by gravity (`web/src/scene/level.ts`) and shows an alignment badge and the distance. See [AR modes](#ar-modes).
 4. **As-built check.** From the snapshot pose, the browser renders an ID buffer to find the visible elements and numbers up to 25 of them, structure and guardrails first. Gemini gets the photo, a design render with the numbered marks, and the photo with a thin ring just outside each marked element's design position (`web/src/check/outlines.ts`). It judges each element at its own outline and returns JSON.
-5. **Second look.** Gemini looks again at the marks a full-frame view most often gets wrong (`server/app/verify.py`), each on close-up crops of the same three images around its own mark: up to 16 thin or small marks (braces, purlins, truss members, guardrails, far elements), started alongside the first look, then up to 10 that the first look flagged or could not judge. A close-up that is sure the element fits its outline (confidence 0.6 or more) clears a flag, one that is sure the outline is empty (0.75 or more) marks the element missing, and when the two looks disagree on what is wrong the mark becomes "can't judge". A close-up not back 6 seconds after the first look leaves its mark as the first look said. The close-ups' tokens are added to the check's usage and cost.
+5. **Second look.** Gemini looks again at the marks a full-frame view most often gets wrong (`server/app/verify.py`), each on close-up crops of the same three images around its own mark. Alongside the first look: up to 20 thin or small marks (braces, purlins, truss members, guardrails, far elements) and up to 4 columns that fill at least 2.5% of the picture, the largest first. After it: up to 10 marks that the first look flagged or could not judge. **Two looks stand behind every flag:** a flag whose close-up failed or ran out of time is shown as "can't judge", and a flag raised by a close-up alone needs a second, wider close-up that agrees. A close-up clears a flag only when it is at least 0.85 sure the element fits its outline; on guardrails and columns a second close-up must agree before a flag is cleared, and a flag whose close-up timed out stays, at low confidence ("take a closer look"). A close-up not answered in 4 s is asked again alongside, and the check waits up to 10 s for close-ups. That is about 20 Gemini calls and about US$0.07 a check; the close-ups' tokens are added to the check's usage and cost.
 6. **Server rules.** The server repairs the answer: one finding per mark, clamped boxes, low confidence becomes "can't judge", and offsets are rounded to 10 cm. **Severity comes from the element class in code** (structure, rebar and guardrails rate high), never from the model.
 7. **Act.** Findings are pinned in 3D, and every check is listed on the Checks page (`/checks`) for a person to confirm or dismiss each finding. Questions are answered from the element's own properties, with the fields cited. Issues are drafted by Gemini, in the crew's language if you pick one (eight languages), and saved by a person. Gemini also drafts a site report from the checks, safety first.
 
@@ -85,7 +85,7 @@ While the camera runs, the view is full screen with an Exit button. **Transparen
 
 **Building site (project `site`).** Set the four upright US Letter sheets P1–P4 out on a car park with `site-layout.pdf`, stand on each X, lock close to the code, step back and turn on the spot. The camera overlay levels the model with the motion sensors. The full filming checklist is in [docs/demo/ipad-ar-filming.md](docs/demo/ipad-ar-filming.md). Walk inside (Quick Look / WebXR) and Android Start AR are hidden for the demo; add `?xr=1` to the page URL to bring them back.
 
-**Device status (18 Oct):** On 17 Oct we field-tested live AR on an iPhone against the deployed service: the building at life size on a field, with the site sheets on posts, and at 1:100 on the desk sheet D1. Scanning with the camera app, calibration, the lock, looking around and up on the motion sensors, tapping elements for their details and Ask Gemini all worked. An iPad in the same test held the model less steadily while turning: iPadOS Safari measures the screen angle from landscape while the motion sensors report in portrait, so the sensor rotation was mapped 90° off. That was fixed on 18 Oct (#1), and the end-to-end suite now replays iPad Safari's angles; the fix is not yet re-tested on the iPad itself. On Android over the LAN (15 Oct) we tested the desk overlay, the QR scan and a live *Check as-built*. Live Gemini checks run in the virtual demo on the deployed service. Not yet tested on a device: the two `?xr=1` modes.
+**Device status (30 Nov):** Live AR has been field-tested against the deployed service on an iPhone (17 Oct: the building at life size on a field, and at 1:100 on the desk sheet D1) and on a 13-inch iPad Air (29 and 30 Nov: the four site sheets outdoors by day and after dark, portrait and landscape, in Safari and Chrome). Scanning with the camera app, calibration, the lock, looking around and up on the motion sensors, tapping elements for their details and Ask Gemini all worked. What the iPad runs taught us is fixed in the code: spare printed codes in view could tip the model (now ignored), Chrome kept the page 1024 px wide after a turn to landscape (#68), and the page under the camera view could scroll (#69). Wind moving a loose sheet still moves the model: tape every sheet flat. On Android over the LAN (15 Oct) we tested the desk overlay, the QR scan and a live *Check as-built*. Live Gemini checks run in the virtual demo on the deployed service; on the site sheets the check is off by design. Not yet tested on a device: the two `?xr=1` modes.
 
 ## Projects and sheets
 
@@ -94,6 +94,14 @@ While the camera runs, the view is full screen with an Exit button. **Transparen
 | `site` (the start page) | A two-storey building under construction, 18 × 12 m on 6 m bays: RC ground storey (columns with visible cages, beams, slab cast over two bays, rebar mat in the third, edge protection), steel upper storey to 8.5 m eaves, trusses to about 10.5 m, purlins, bracing; 191 elements, nothing below the ground. Generated by `bim/truesite_bim/site.py` | **P1–P4** upright viewpoints (16 cm codes, centre 1.4 m above the ground, stand 1.5 m in front), **D1** desk sheet (62 mm code, 1:100), plus `site-layout.pdf` for setting out; all US Letter |
 
 `site` is the only project: the start page offers its layout plan, P1–P4 and D1 to download, and the virtual demo. Every sheet is rendered for the deployed URL (see [Deploy](#deploy)).
+
+## Who pays and how it scales
+
+- **Who pays:** the main contractor, paid per site; the site's QA lead and engineers use it. The price is set with the pilot.
+- **Cost to serve:** about US$0.07 of Gemini per check (3.8 Flash at 2026 prices; Google's list price doubles on 1 Jan 2027). Cloud Run, Firestore and Cloud Storage add little at site scale.
+- **Pilot:** one or two Singapore contractors for 8 weeks, under US$800 of Google Cloud, measuring accuracy on real site photos (not measured yet).
+- **Today:** one demo site, its model built into the container, a random session id per browser, and per-instance limits per IP. **Next:** sign-in and per-site teams (Firebase Auth, Firestore), IFC upload to Cloud Storage running the same converter (`bim/`) as a Cloud Run job, BCF export to the team's BIM tool, and a Gemini quota sized per customer.
+- **Scale limits to plan for:** Gemini quota is the ceiling (each check makes about 20 Gemini calls); Cloud Run adds instances on demand, and Firestore and Storage need no sizing.
 
 ## Safety, honesty and cost
 
@@ -109,7 +117,7 @@ While the camera runs, the view is full screen with an Exit button. **Transparen
   - questions, issue drafts and site reports share a daily budget of 300
   - 4 MB and 4 megapixels per uploaded image
   - at most 2 Cloud Run instances
-- **Cost and time:** a check costs about US$0.05 with the close-up second look and US$0.013 without, estimated from the token usage on the deployed service (25 and 22 Nov). On 25 Nov a check with the second look took 24.5 s on average (18–36 s).
+- **Cost and time:** a check as deployed (two looks behind every flag, close-ups for columns) costs about US$0.07 of Gemini and took about 18 s on the server over 40 live checks on 29 Nov, and about 21 s on 30 Nov with the guardrail-and-column guard (the photo upload adds to that on mobile data; the app tells users 20 to 30 s). Cost is estimated from the token usage the service logs; a close-up asked a second time is billed twice, and only the answer used is counted, so the true cost is a little higher. Without the close-up second look it cost about US$0.013 and took 13.7 s (22 Nov).
 
 ## Accuracy
 
@@ -117,10 +125,11 @@ While the camera runs, the view is full screen with an Exit button. **Transparen
 |---|---|
 | Pose, **simulation** (1280×720, 0.5 px corner noise, a 25 cm code at 0.5–3 m) | median 3.6 mm translation, 0.66° rotation |
 | Self-calibration, **simulation** (30 tilted views) | focal length within 1% |
-| Steadiness on a stand, **ray-traced test videos** (`web/e2e/tests/live-ar-stability.e2e.ts`) | under 0.6 px a frame with the motion sensors in every case (0.02–0.58 px measured), down from 1–44 px before the steadiness fixes of 17 Oct |
-| Virtual demo check at P1 on the deployed service (the run in the demo video) | found 2 of the 5 planted defects in view, no false alarms |
+| Steadiness on a stand, **ray-traced test videos** (`web/e2e/tests/live-ar-stability.e2e.ts`) | 0.02–0.2 px a frame with the motion sensors across runs (0.02–0.1 px in the 30 Nov run), 0.04–0.55 px without them, down from 1–44 px before the steadiness fixes of 17 Oct |
+| As-built check, **simulated**, measured on 29 Nov (two looks behind every flag, close-ups for columns): 40 live checks with Gemini 3.8 Flash, 5 sweeps of the four spots on a clean and a cluttered site | found 137 of 140 per view (135 before); **11 false alarms in 990 element comparisons** (17 before); about 18 s and US$0.07 a check (run of 29 Nov, 2.5% column threshold spot-checked on 7 more checks; the guardrail-and-column guard of 30 Nov came after this run; per-check results in [eval/runs](eval/runs/README.md)) |
+| Virtual demo check at P2 on the deployed service (the run in the demo video) | first look: 2 of the 3 planted defects in view found, 2 false alarms; after the second look: 2 of 3 found, no false alarms |
 | Overlay error on a real phone or tablet at 1, 2, 3 m | **Not measured on a device yet** (`eval/overlay.csv` has no rows) |
-| As-built check, **simulated**: the virtual demo's simulated as-built at P1–P4 with live Gemini 3.8 Flash on the deployed service, 16 planted defects in view across the four spots, 5 rounds of 4 checks | **With the close-up second look (25 Nov):** 12.2 of 16 found on average (11–13), 1.8 false alarms a round (1–3), 24.5 s a check. **Without it (22 Nov):** 9.2 found, 4.6 false alarms a round, 13.7 s a check. It finds elements not built, a column 60 cm off sideways and the missing edge protection every time; it still misses a 60 cm shift straight towards or away from the camera, and calls a far, partly hidden column "can't judge". |
+| Earlier settings, superseded. As-built check, **simulated**: the virtual demo's simulated as-built at P1–P4 with live Gemini 3.8 Flash on the deployed service, 16 planted defects in view across the four spots, 5 rounds of 4 checks | **With the close-up second look (25 Nov):** 12.2 of 16 found on average (11–13), 1.8 false alarms a round (1–3), 24.5 s a check. **Without it (22 Nov):** 9.2 found, 4.6 false alarms a round, 13.7 s a check. It finds elements not built, a column 60 cm off sideways and the missing edge protection every time; it still misses a 60 cm shift straight towards or away from the camera, and calls a far, partly hidden column "can't judge". |
 
 Simulation numbers are not field accuracy, and no real site photos have been scored yet: the four ready-made photos are simulated too and not yet labelled (`eval/labels.json` is empty). We publish what we measure ([how, and the full check table](eval/README.md)).
 
@@ -144,8 +153,8 @@ Rebuild the site model from `bim/truesite_bim/site.py` with `make models`.
 |---|---|---|
 | BIM pipeline (pytest) | `cd bim && uv run pytest -q` | 88 passed |
 | Server (pytest, Gemini mocked) | `cd server && uv run pytest -q` | 674 passed, 11 skipped (they need the Firestore emulator) |
-| Web (vitest) and types | `cd web && npx vitest run && npx tsc -b` | 670 passed; `tsc -b` clean |
-| End to end (Playwright) | in `web/e2e`, below | 221 passed, 6 skipped (desktop, iPad, iPhone, limits, live AR) |
+| Web (vitest) and types | `cd web && npx vitest run && npx tsc -b` | 697 passed; `tsc -b` clean |
+| End to end (Playwright) | in `web/e2e`, below | 228 passed, 8 skipped (desktop, iPad, iPhone, limits, live AR) |
 
 `make test` runs the first three. No suite calls live Gemini.
 

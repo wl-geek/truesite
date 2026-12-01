@@ -6,13 +6,13 @@ import { expectClean, expect, presentAsTablet, test, VIEWPOINTS } from '../suppo
  * The laptop popup (#107): step 1 hands this page to a phone by QR, step 2 gives the sheet to print. On a
  * laptop or PC it is the whole page: nothing opens the live view, and Back to home (or Escape) leaves for the start page.
  */
-const TIP = 'Open live AR on your smartphone'
+const TIP = 'Open live AR on a phone or tablet'
 const SHEET_STEP = 'Print the sheet and scan its code'
 
 test.describe('live AR on a laptop', () => {
   test.skip(({ isMobile, hasTouch }) => isMobile || hasTouch, 'laptop only')
 
-  test('a popup asks for a smartphone, with a QR code of this page, every time the page opens', async ({ page, log }) => {
+  test('a popup asks for a phone or tablet, with a QR code of this page, every time the page opens', async ({ page, log }) => {
     await page.goto('/a/site/P1')
     const tip = page.getByRole('dialog', { name: TIP })
     await expect(tip).toBeVisible()

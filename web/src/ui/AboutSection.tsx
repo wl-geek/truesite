@@ -22,7 +22,7 @@ export function AboutSection() {
         <div className="about-band">
           <h3 className="about-h3">From an IFC file to a decision on site</h3>
           <ol className="about-flow" aria-label="The path from the BIM model to a decision">
-            <li><strong>IFC in</strong><span>From Revit, Archicad, Tekla or any BIM tool</span></li>
+            <li><strong>IFC in</strong><span>An IFC export from Revit, Archicad, Tekla or any BIM tool (run so far on our own model)</span></li>
             <li><strong>Prepared once</strong><span>3D model, element data and QR sheets</span></li>
             <li><strong>Locked on the code</strong><span>The model at true size, on site</span></li>
             <li><strong>Design from the same spot</strong><span>Rendered from the photo’s viewpoint</span></li>
@@ -42,7 +42,7 @@ export function AboutSection() {
             <li>IfcOpenShell keeps every ID, property and quantity.</li>
             <li>One model for live AR, the 3D model and the check.</li>
           </Part>
-          <Part tag="AI" tone="ai" title="The check, element by element" stat="≈18 s · ≈7¢" statNote="per check with Gemini 3.8 Flash, close-ups included">
+          <Part tag="AI" tone="ai" title="The check, element by element" stat="≈18 s · ≈7¢" statNote="per check on the server, Gemini 3.8 Flash, close-ups included">
             <li>Gemini sees the photo, the marked design and each element’s outline.</li>
             <li>Up to 25 elements, each judged at its own outline.</li>
             <li>A close-up second look must agree before a flag stands.</li>
@@ -83,7 +83,7 @@ export function AboutSection() {
               <li><strong>Gemini busy?</strong> The check retries, then a lighter model takes over.</li>
               <li><strong>A close-up times out?</strong> A guardrail or column flag stays, marked for a closer look.</li>
               <li><strong>Fair use.</strong> Limits per address and per day.</li>
-              <li><strong>Tested.</strong> Over 1,400 automated tests and 211 browser tests on iPad, iPhone and desktop.</li>
+              <li><strong>Tested.</strong> Over 1,400 automated tests and 228 browser tests on iPad, iPhone and desktop.</li>
             </ul>
           </div>
         </div>
