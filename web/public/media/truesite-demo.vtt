@@ -10,11 +10,11 @@ The problem: a column is missed, or cast in the wrong place. Nobody notices unti
 
 3
 00:00:14.000 --> 00:00:20.500
-14+ hours a week per team member are lost to hunting for data, conflicts and rework; 48% of rework on US jobsites comes from miscommunication and poor project data (FMI & PlanGrid, 2018). The BIM model exists. It just stays in the office.
+14+ hours a week per team member are lost to hunting for data, conflicts and rework (FMI & PlanGrid, 2018), and 44% of Singapore building projects in one survey needed rework, 92 of 210 (Hwang et al., NUS, 2016). The BIM model exists. It just stays in the office.
 
 4
 00:00:20.800 --> 00:00:28.300
-Why now: Singapore requires BIM submissions for projects of 5,000 m² and up. The design already exists.
+Why now: BIM is becoming the rule, and AI makes it work on site. Singapore requires BIM submissions for projects of 5,000 m² and up, yet construction is one of the least digitised industries (McKinsey). Unlike 360° capture, TrueSite judges each element on site.
 
 5
 00:00:28.700 --> 00:00:48.200
@@ -22,7 +22,7 @@ What we built. One link, all of it live: Live AR, Ask Gemini, the virtual demo, 
 
 6
 00:00:48.600 --> 00:00:55.700
-Live AR on site: scan the printed code and the design locks on. The phone’s camera reads the code, TrueSite opens in the browser, and the code’s corners give the camera’s exact pose.
+Live AR in the field: scan the printed code and the design locks on. The phone’s camera reads the code, TrueSite opens in the browser, and the code’s corners give the camera’s exact pose.
 
 7
 00:00:56.100 --> 00:01:03.000
@@ -66,7 +66,7 @@ Under the hood: the device does the vision, Google Cloud does the judging. Cloud
 
 17
 00:03:21.000 --> 00:03:31.000
-Measured, not claimed: AR jitter of 0.02–0.2 px a frame on test videos; 137 of 140 planted mistakes found per view in a test scene; false alarms down from 17 to 11 in 990 comparisons with two looks; 20–30 s a check end to end. Demo-scene numbers, not accuracy on a real site.
+Measured, not claimed: AR jitter of 0.02–0.2 px a frame on ray-traced test videos; false alarms down from 17 to 11 in 990 comparisons with two looks; 20–30 s a check end to end with live Gemini; 137 of 140 planted mistakes found per view over 40 live checks in a simulated scene. Mistakes planted in a simulated site, so these are not accuracy on a real site. The pilot measures that.
 
 18
 00:03:31.400 --> 00:03:46.400
