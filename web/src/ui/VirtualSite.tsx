@@ -43,6 +43,7 @@ import { ReloadPrompt } from './ReloadPrompt'
 import { openPitchDeg, SITE_VIEWPOINTS, workIsOverhead } from './siteViewpoints'
 import { useMedia, WIDE } from './useMedia'
 import './virtualSite.css'
+import { useLockPageScroll } from './useLockPageScroll'
 
 const PROJECT_ID = 'site'
 const EYE_HEIGHT_M = 1.5 // the iPad's camera, held upright at chest height
@@ -84,6 +85,7 @@ export function releaseWorld(w: Pick<World, 'renderer' | 'asBuilt' | 'design' | 
  * Check as-built takes what you see as the site photo and runs the real check against the BIM design.
  */
 export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpointId: string; clutter?: boolean; onExit: () => void }) {
+  useLockPageScroll()
   const vp = SITE_VIEWPOINTS.find((v) => v.id === viewpointId) ?? SITE_VIEWPOINTS[0]
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)

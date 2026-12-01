@@ -49,6 +49,7 @@ import { isHandheld } from './device'
 import { ReloadPrompt } from './ReloadPrompt'
 import { useMedia } from './useMedia'
 import './liveDetails.css'
+import { useLockPageScroll } from './useLockPageScroll'
 
 export type LivePageProps = { projectId: string; anchorId: string }
 
@@ -74,6 +75,7 @@ const CAMERA_ERRORS: Record<StartError, string> = {
 
 /** Live AR: the model over the camera view, anchored by the QR code (spec 4.1, 4.2). */
 export function LivePage({ projectId, anchorId }: LivePageProps) {
+  useLockPageScroll()
   const videoRef = useRef<HTMLVideoElement>(null)
   // Each overlay gets a new canvas (freshCanvas): a released WebGL context can't be used again.
   const canvasHostRef = useRef<HTMLDivElement>(null)

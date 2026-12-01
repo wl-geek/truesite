@@ -36,13 +36,23 @@ describe('intrinsics store', () => {
     expect(Math.abs(est.distanceM - 0.6) / 0.6).toBeLessThan(0.1)
   })
 
-  it('stores calibration per frame size and orientation', () => {
+  it('stores calibration per frame size, and keeps it when the device is turned (the same frame, turned)', () => {
     saveIntrinsics(1920, 1080, 1500)
     expect(loadIntrinsics(1920, 1080).f).toBe(1500)
     expect(isCalibrated(1920, 1080)).toBe(true)
-    expect(loadIntrinsics(1080, 1920).f).toBe(focalFromHfov(DEFAULT_HFOV_DEG, 1920))
-    expect(isCalibrated(1080, 1920)).toBe(false)
     expect(intrinsicsKey(1080, 1920)).not.toBe(intrinsicsKey(1920, 1080))
+    // Turned to portrait: the same lens, the same focal length in pixels, its principal point centred on the turned frame.
+    const turned = loadIntrinsics(1080, 1920)
+    expect(turned.f).toBe(1500)
+    expect([turned.cx, turned.cy]).toEqual([540, 960])
+    expect(isCalibrated(1080, 1920)).toBe(true)
+    // Another frame size is another sensor mode: back to the default until it is calibrated too.
+    expect(loadIntrinsics(1440, 1920).f).toBe(focalFromHfov(DEFAULT_HFOV_DEG, 1920))
+    expect(isCalibrated(1440, 1920)).toBe(false)
+    // Calibrating the turned size too: each orientation's own calibration wins.
+    saveIntrinsics(1080, 1920, 1512)
+    expect(loadIntrinsics(1080, 1920).f).toBe(1512)
+    expect(loadIntrinsics(1920, 1080).f).toBe(1500)
   })
 
   it('rejects invalid focal lengths and ignores corrupt storage', () => {

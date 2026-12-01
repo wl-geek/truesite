@@ -31,7 +31,7 @@ function write(key: string, value: string): void {
   }
 }
 
-/** Width x height of the delivered video frame; portrait and landscape get separate entries. */
+/** Width x height of the delivered video frame: each calibration is saved under the size it was made at. */
 export function intrinsicsKey(videoW: number, videoH: number): string {
   return `intrinsics.${videoW}x${videoH}`
 }
@@ -47,12 +47,21 @@ function stored(videoW: number, videoH: number): StoredIntrinsics | null {
   }
 }
 
+/**
+ * The calibration for this frame, else the one made with the device turned the other way: the same lens delivers the
+ * same frame turned (1440 x 1920 in portrait, 1920 x 1440 in landscape), and its focal length in pixels doesn't change.
+ * So turning the iPad mid-session keeps the calibration instead of falling back to the default (Wai, 30 Nov).
+ */
+function storedEitherWay(videoW: number, videoH: number): StoredIntrinsics | null {
+  return stored(videoW, videoH) ?? stored(videoH, videoW)
+}
+
 export function isCalibrated(videoW: number, videoH: number): boolean {
-  return stored(videoW, videoH)?.source === 'calibrated'
+  return storedEitherWay(videoW, videoH)?.source === 'calibrated'
 }
 
 export function loadIntrinsics(videoW: number, videoH: number): Intrinsics {
-  const f = stored(videoW, videoH)?.f ?? focalFromHfov(DEFAULT_HFOV_DEG, Math.max(videoW, videoH))
+  const f = storedEitherWay(videoW, videoH)?.f ?? focalFromHfov(DEFAULT_HFOV_DEG, Math.max(videoW, videoH))
   return centredIntrinsics(f, videoW, videoH)
 }
 
