@@ -22,7 +22,7 @@ export function AboutSection() {
         <div className="about-band">
           <h3 className="about-h3">From an IFC file to a decision on site</h3>
           <ol className="about-flow" aria-label="The path from the BIM model to a decision">
-            <li><strong>IFC in</strong><span>From Revit, Archicad, Tekla or any BIM tool</span></li>
+            <li><strong>IFC in</strong><span>An IFC export from Revit, Archicad, Tekla or any BIM tool (run so far on our own model)</span></li>
             <li><strong>Prepared once</strong><span>3D model, element data and QR sheets</span></li>
             <li><strong>Locked on the code</strong><span>The model at true size, on site</span></li>
             <li><strong>Design from the same spot</strong><span>Rendered from the photo’s viewpoint</span></li>

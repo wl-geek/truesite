@@ -53,7 +53,7 @@ export function ReportDialog({ runIds, offline = false, onClose }: Props) {
             {LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
           </select>
         </label>
-        {!report && !error && <p className="status">{offline ? 'The offline stand-in' : 'Gemini'} is writing the report from {runIds.length} check{runIds.length === 1 ? '' : 's'}…</p>}
+        {!report && !error && <p className="status">{offline ? 'The offline stand-in' : 'Gemini'} is writing the report from {runIds.length} check{runIds.length === 1 ? '' : 's'}. This can take up to 30 seconds.</p>}
         {error && <p className="status status-error" role="alert">{error}</p>}
         {report && (
           <div className="report">

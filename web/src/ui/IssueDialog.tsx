@@ -81,7 +81,7 @@ export function IssueDialog({ open, projectId, runId, mark, finding, element, on
             <span className="note">Gemini writes the draft in this language.</span>
           </label>
         )}
-        {drafting && <p className="status">Gemini is drafting…</p>}
+        {drafting && <p className="status" role="status">Gemini is drafting the issue. This can take up to 30 seconds.</p>}
         {draft && (
           <form className="issue-form" onSubmit={(e) => { e.preventDefault(); void save() }}>
             <label>Title<input value={draft.title} maxLength={120} onChange={set('title')} required /></label>

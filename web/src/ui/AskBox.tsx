@@ -51,6 +51,7 @@ export function AskBox({ projectId, element, suggestions = SUGGESTIONS }: AskBox
           <button key={s} type="button" className="chip" onClick={() => void submit(s)} disabled={busy}>{s}</button>
         ))}
       </div>
+      {busy && <p className="status" role="status">Gemini is reading this element’s BIM data. This can take up to 30 seconds.</p>}
       {error && <p className="status status-error" role="alert">{error}</p>}
       {answer && (
         <div className="ask-answer">

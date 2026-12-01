@@ -95,6 +95,14 @@ While the camera runs, the view is full screen with an Exit button. **Transparen
 
 `site` is the only project: the start page offers its layout plan, P1–P4 and D1 to download, and the virtual demo. Every sheet is rendered for the deployed URL (see [Deploy](#deploy)).
 
+## Who pays and how it scales
+
+- **Who pays:** the main contractor, paid per site; the site's QA lead and engineers use it. The price is set with the pilot.
+- **Cost to serve:** about US$0.07 of Gemini per check (3.8 Flash at 2026 prices; Google's list price doubles on 1 Jan 2027). Cloud Run, Firestore and Cloud Storage add little at site scale.
+- **Pilot:** one or two Singapore contractors for 8 weeks, under US$800 of Google Cloud, measuring accuracy on real site photos (not measured yet).
+- **Today:** one demo site, its model built into the container, a random session id per browser, and per-instance limits per IP. **Next:** sign-in and per-site teams (Firebase Auth, Firestore), IFC upload to Cloud Storage running the same converter (`bim/`) as a Cloud Run job, BCF export to the team's BIM tool, and a Gemini quota sized per customer.
+- **Scale limits to plan for:** Gemini quota is the ceiling (each check makes about 20 Gemini calls); Cloud Run adds instances on demand, and Firestore and Storage need no sizing.
+
 ## Safety, honesty and cost
 
 - **Visual check, not a survey.**
@@ -109,7 +117,7 @@ While the camera runs, the view is full screen with an Exit button. **Transparen
   - questions, issue drafts and site reports share a daily budget of 300
   - 4 MB and 4 megapixels per uploaded image
   - at most 2 Cloud Run instances
-- **Cost and time:** a check as deployed (two looks behind every flag, close-ups for columns) costs about US$0.07 of Gemini and takes about 18 s on the server (the photo upload adds to that on mobile data), over 40 live checks on 29 Nov, estimated from the token usage on the deployed service. Without the close-up second look it cost about US$0.013 and took 13.7 s (22 Nov).
+- **Cost and time:** a check as deployed (two looks behind every flag, close-ups for columns) costs about US$0.07 of Gemini and took about 18 s on the server over 40 live checks on 29 Nov, and about 21 s on 30 Nov with the guardrail-and-column guard (the photo upload adds to that on mobile data; the app tells users 20 to 30 s). Cost is estimated from the token usage the service logs; a close-up asked a second time is billed twice, and only the answer used is counted, so the true cost is a little higher. Without the close-up second look it cost about US$0.013 and took 13.7 s (22 Nov).
 
 ## Accuracy
 
@@ -117,11 +125,11 @@ While the camera runs, the view is full screen with an Exit button. **Transparen
 |---|---|
 | Pose, **simulation** (1280×720, 0.5 px corner noise, a 25 cm code at 0.5–3 m) | median 3.6 mm translation, 0.66° rotation |
 | Self-calibration, **simulation** (30 tilted views) | focal length within 1% |
-| Steadiness on a stand, **ray-traced test videos** (`web/e2e/tests/live-ar-stability.e2e.ts`) | 0.02–0.1 px a frame with the motion sensors (30 Nov run), 0.04–0.55 px without them, down from 1–44 px before the steadiness fixes of 17 Oct |
-| As-built check, **simulated**, as deployed since 29 Nov (two looks behind every flag, close-ups for columns): 40 live checks with Gemini 3.8 Flash, 5 sweeps of the four spots on a clean and a cluttered site | found 137 of 140 per view (135 before); **11 false alarms in 990 element comparisons** (17 before); about 18 s and US$0.07 a check (run of 29 Nov, 2.5% column threshold spot-checked on 7 more checks; per-check results in [eval/runs](eval/runs/README.md)) |
-| Virtual demo check at P1 on the deployed service (the run in the demo video) | found 2 of the 5 planted defects in view, no false alarms |
+| Steadiness on a stand, **ray-traced test videos** (`web/e2e/tests/live-ar-stability.e2e.ts`) | 0.02–0.2 px a frame with the motion sensors across runs (0.02–0.1 px in the 30 Nov run), 0.04–0.55 px without them, down from 1–44 px before the steadiness fixes of 17 Oct |
+| As-built check, **simulated**, measured on 29 Nov (two looks behind every flag, close-ups for columns): 40 live checks with Gemini 3.8 Flash, 5 sweeps of the four spots on a clean and a cluttered site | found 137 of 140 per view (135 before); **11 false alarms in 990 element comparisons** (17 before); about 18 s and US$0.07 a check (run of 29 Nov, 2.5% column threshold spot-checked on 7 more checks; the guardrail-and-column guard of 30 Nov came after this run; per-check results in [eval/runs](eval/runs/README.md)) |
+| Virtual demo check at P2 on the deployed service (the run in the demo video) | first look: 2 of the 3 planted defects in view found, 2 false alarms; after the second look: 2 of 3 found, no false alarms |
 | Overlay error on a real phone or tablet at 1, 2, 3 m | **Not measured on a device yet** (`eval/overlay.csv` has no rows) |
-| As-built check, **simulated**: the virtual demo's simulated as-built at P1–P4 with live Gemini 3.8 Flash on the deployed service, 16 planted defects in view across the four spots, 5 rounds of 4 checks | **With the close-up second look (25 Nov):** 12.2 of 16 found on average (11–13), 1.8 false alarms a round (1–3), 24.5 s a check. **Without it (22 Nov):** 9.2 found, 4.6 false alarms a round, 13.7 s a check. It finds elements not built, a column 60 cm off sideways and the missing edge protection every time; it still misses a 60 cm shift straight towards or away from the camera, and calls a far, partly hidden column "can't judge". |
+| Earlier settings, superseded. As-built check, **simulated**: the virtual demo's simulated as-built at P1–P4 with live Gemini 3.8 Flash on the deployed service, 16 planted defects in view across the four spots, 5 rounds of 4 checks | **With the close-up second look (25 Nov):** 12.2 of 16 found on average (11–13), 1.8 false alarms a round (1–3), 24.5 s a check. **Without it (22 Nov):** 9.2 found, 4.6 false alarms a round, 13.7 s a check. It finds elements not built, a column 60 cm off sideways and the missing edge protection every time; it still misses a 60 cm shift straight towards or away from the camera, and calls a far, partly hidden column "can't judge". |
 
 Simulation numbers are not field accuracy, and no real site photos have been scored yet: the four ready-made photos are simulated too and not yet labelled (`eval/labels.json` is empty). We publish what we measure ([how, and the full check table](eval/README.md)).
 
