@@ -185,7 +185,7 @@ test.describe('live AR errors', () => {
   test('an unknown sheet says so and offers the viewer and the virtual demo @handheld', async ({ page }) => {
     await page.goto('/a/site/P9')
     await expect(page.getByRole('alert')).toHaveText("This QR code isn't set up for this project.")
-    await expect(page.getByRole('link', { name: 'Open the model viewer' })).toHaveAttribute('href', '/model?project=site')
+    await expect(page.getByRole('link', { name: 'Open the 3D model' })).toHaveAttribute('href', '/model?project=site')
     await page.locator('.live-links').getByRole('link', { name: 'Try the virtual demo' }).click()
     await expect(page).toHaveURL(/\/#virtual$/)
   })
@@ -193,7 +193,7 @@ test.describe('live AR errors', () => {
   test('an unknown project says the sheet may be out of date and opens the default viewer @handheld', async ({ page }) => {
     await page.goto('/a/nope/P1')
     await expect(page.getByRole('alert')).toHaveText("This QR code points to a project TrueSite doesn't have. The sheet may be out of date.")
-    await page.getByRole('link', { name: 'Open the model viewer' }).click()
+    await page.getByRole('link', { name: 'Open the 3D model' }).click()
     await expect(page).toHaveURL(/\/model$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Building under construction' })).toBeVisible()
   })

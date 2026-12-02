@@ -42,7 +42,7 @@ export function AskBox({ projectId, element, suggestions = SUGGESTIONS }: AskBox
       </h3>
       <p className="ask-sub">Gemini answers from this element's BIM data only and shows which fields it used.</p>
       <form onSubmit={onSubmit} className="ask-form">
-        <input type="text" value={question} maxLength={MAX_QUESTION} placeholder={`e.g. ${suggestions[0] ?? "What's the fire rating?"}`}
+        <input type="text" value={question} maxLength={MAX_QUESTION} placeholder="Type a question"
           onChange={(e) => setQuestion(e.target.value)} aria-label="Your question" disabled={busy} />
         <button type="submit" className="btn btn-primary" disabled={busy || !question.trim()} aria-busy={busy}>{busy ? 'Asking Gemini…' : 'Ask Gemini'}</button>
       </form>

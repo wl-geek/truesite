@@ -237,7 +237,7 @@ export function SamplesPage() {
           element={new Map((loaded?.project.elements ?? []).map((e) => [e.guid, e])).get(draftFor.guid) ?? null} onClose={() => setDraftFor(null)}
           onSaved={() => { setDraftFor(null); setNotice('Issue saved.') }} />
       )}
-      {loaded === null && outcome === null && <p className="note"><Link to="/model">Open the model viewer</Link></p>}
+      {loaded === null && outcome === null && <p className="note"><Link to="/model">Open the 3D model</Link></p>}
     </main>
   )
 }

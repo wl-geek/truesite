@@ -90,7 +90,7 @@ export function coachHint(s: CoachState | null, desk: boolean, checkEnabled = tr
   if (s?.mode === 'motion') return 'Look around and up. Turn on the spot; point back at the code to re-align.'
   if (!s?.tracking) {
     if (s?.lookAroundExpired) return `Look-around paused after ${LOOK_AROUND_MAX_S} s: point back at the code to re-align.`
-    if ((s?.searchingS ?? 0) >= SEARCH_TIPS_AFTER_S) return `Can't find the code. Add more light, move within ${near} and hold the phone steady.`
+    if ((s?.searchingS ?? 0) >= SEARCH_TIPS_AFTER_S) return `Can't find the code. Add more light, move within ${near} and hold the camera steady.`
     return desk ? 'Point the camera at the QR code on the sheet.' : 'Point the camera at the QR code.'
   }
   if (s.provisional) return desk ? `Hold the camera ${near} from the code and keep it steady.` : `Move within ${near} of the code, then step back slowly.`

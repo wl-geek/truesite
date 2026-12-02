@@ -83,10 +83,10 @@ describe('arMath', () => {
 
   it('coaches a desk sheet at its own start distance, without stepping back (audit C-01)', () => {
     const lost = { tracking: false, provisional: true, distanceM: null, mode: 'lost' as const }
-    expect(coachHint({ ...lost, searchingS: 6 }, true, false, 0.35)).toBe("Can't find the code. Add more light, move within about 35 cm and hold the phone steady.")
+    expect(coachHint({ ...lost, searchingS: 6 }, true, false, 0.35)).toBe("Can't find the code. Add more light, move within about 35 cm and hold the camera steady.")
     expect(coachHint({ tracking: true, provisional: true, distanceM: 0.9 }, true, false, 0.35)).toBe('Hold the camera about 35 cm from the code and keep it steady.')
     expect(coachHint({ tracking: true, provisional: true, distanceM: 2 }, false, false, 0.8)).toBe('Move within about 80 cm of the code, then step back slowly.')
-    expect(coachHint({ ...lost, searchingS: 6 }, false, false, 1)).toBe("Can't find the code. Add more light, move within about 1 m and hold the phone steady.")
+    expect(coachHint({ ...lost, searchingS: 6 }, false, false, 1)).toBe("Can't find the code. Add more light, move within about 1 m and hold the camera steady.")
   })
 
   it('says look-around paused at its time limit instead of giving the search tips (audit C-14)', () => {
@@ -148,7 +148,7 @@ describe('arMath boundaries (mutation-tested)', () => {
 
   it('switches to tips at exactly 5 s and coaches each state with its own words', () => {
     const lost = { tracking: false, provisional: true, distanceM: null, mode: 'lost' as const }
-    expect(coachHint({ ...lost, searchingS: 5 }, false)).toBe("Can't find the code. Add more light, move within about 1 m and hold the phone steady.")
+    expect(coachHint({ ...lost, searchingS: 5 }, false)).toBe("Can't find the code. Add more light, move within about 1 m and hold the camera steady.")
     expect(coachHint({ ...lost, searchingS: 4.9 }, true)).toBe('Point the camera at the QR code on the sheet.')
     expect(coachHint({ ...lost }, false)).toBe('Point the camera at the QR code.') // no search time yet
     expect(coachHint({ tracking: true, provisional: false, distanceM: 1, mode: 'motion' }, true))

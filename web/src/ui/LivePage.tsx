@@ -792,7 +792,7 @@ export function LivePage({ projectId, anchorId }: LivePageProps) {
             {camError && <p className="status status-error" role="alert">{CAMERA_ERRORS[camError]}</p>}
             {(camError || error) && (
               <p className="live-links">
-                <Link to={projectMissing ? '/model' : viewerPathFor(projectId)} className="btn">Open the model viewer</Link> <Link to={virtualHref} className="btn">Try the virtual demo</Link>
+                <Link to={projectMissing ? '/model' : viewerPathFor(projectId)} className="btn">Open the 3D model</Link> <Link to={virtualHref} className="btn">Try the virtual demo</Link>
               </p>
             )}
           </div>
