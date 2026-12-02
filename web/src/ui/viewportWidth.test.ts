@@ -152,6 +152,12 @@ describe('keepViewportWidth', () => {
     expect(f.content()).toBe(w(1366))
   })
 
+  it('a page loaded with the stale width is corrected at once, before any timer (no flash of the old width)', () => {
+    const f = fakeWindow()
+    f.start()
+    expect(f.content()).toBe(w(1366))
+  })
+
   it('follows the window as the device turns back and forth', () => {
     const f = fakeWindow()
     f.start()
