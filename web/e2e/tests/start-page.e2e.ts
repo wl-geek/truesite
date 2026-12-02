@@ -392,6 +392,29 @@ test.describe('start page', () => {
     // Chrome asks for the whole file at once (bytes=0-), and Cloud Run refuses any response over 32 MiB.
     const size = Number(part.headers()['content-range']?.split('/')[1])
     expect(size).toBeLessThan(30 * 1024 * 1024)
+    // An iPad never started the first web copy (Remotion's export: level 5.0, sRGB transfer, no colour box). The
+    // file must be H.264 at level 4.1 or lower, tagged BT.709 throughout, with its header (moov) at the front.
+    const head = Buffer.from(await (await request.get('/media/truesite-demo.mp4', { headers: { Range: 'bytes=0-524287' } })).body())
+    expect(head.subarray(4, 8).toString('latin1')).toBe('ftyp')
+    expect(head.indexOf('moov', 0, 'latin1')).toBeLessThan(64)
+    const avcC = head.indexOf('avcC', 0, 'latin1')
+    expect(avcC, 'avcC box').toBeGreaterThan(0)
+    expect(head[avcC + 7], 'H.264 level_idc').toBeLessThanOrEqual(41)
+    const colr = head.indexOf('colrnclx', 0, 'latin1')
+    expect(colr, 'colr nclx box').toBeGreaterThan(0)
+    expect([head.readUInt16BE(colr + 8), head.readUInt16BE(colr + 10), head.readUInt16BE(colr + 12)], 'primaries, transfer, matrix').toEqual([1, 1, 1])
+  })
+
+  test('the demo video offers YouTube when it never starts', async ({ page }) => {
+    await page.route('**/media/truesite-demo.mp4*', (route) => route.abort())
+    await page.goto('/#demo')
+    const video = page.locator('section#demo video')
+    await expect(video.locator('source')).toHaveAttribute('src', /\/media\/truesite-demo\.mp4\?v=\d+$/)
+    const help = page.locator('section#demo .home-video-help')
+    await expect(help).toHaveCount(0)
+    await video.evaluate((v: HTMLVideoElement) => { v.muted = true; void v.play().catch(() => {}) })
+    await expect(help).toContainText("The video hasn't started on this device.")
+    await expect(help.getByRole('link', { name: 'Watch the same 3:56 cut on YouTube' })).toHaveAttribute('href', 'https://youtu.be/Vt63z7iUrL8')
   })
 
   test('a missing sheet is a real 404, not the app saved as a PDF', async ({ request }) => {
