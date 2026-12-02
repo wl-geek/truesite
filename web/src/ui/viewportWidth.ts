@@ -171,6 +171,8 @@ export function keepViewportWidth(win: Window = window): () => void {
   win.visualViewport?.addEventListener('resize', schedule, opts)
   win.screen?.orientation?.addEventListener?.('change', schedule, opts)
   doc.addEventListener('visibilitychange', schedule, opts)
+  // At once on load: a page reloaded in landscape otherwise shows the stale width for a moment before the first check.
+  check()
   schedule()
   const poll = setInterval(check, POLL_MS)
 
@@ -191,12 +193,25 @@ function debugReadout(win: Window): (r: ViewportReading, s: ViewportFixState, co
     'position:fixed;left:8px;bottom:8px;z-index:2147483647;max-width:min(92vw,420px);padding:8px 10px;border-radius:8px;' +
     'background:rgba(11,31,51,.88);color:#fff;font:12px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;pointer-events:none'
   win.document.body.appendChild(box)
+  // Two hidden boxes measure what 100dvh and 100vh come to on this device right now.
+  const probe = (unit: string) => {
+    const el = win.document.createElement('div')
+    el.setAttribute('aria-hidden', 'true')
+    el.style.cssText = `position:fixed;top:0;left:0;width:1px;height:100${unit};visibility:hidden;pointer-events:none`
+    win.document.body.appendChild(el)
+    return el
+  }
+  const dvh = probe('dvh')
+  const vh = probe('vh')
   return (r, s, content) => {
     const o = win.screen?.orientation
+    const de = win.document.documentElement
+    const vv = win.visualViewport
     box.textContent = [
       `page ${r.innerWidth} x ${win.innerHeight} · window ${r.outerWidth} x ${win.outerHeight}`,
       `zoom ${r.scale.toFixed(2)} · screen ${r.screenW} x ${r.screenH} · ${o ? `${o.type} ${o.angle}°` : 'no screen.orientation'}`,
-      `layout ${win.document.documentElement.clientWidth} wide · viewport "${content}"`,
+      `layout ${de.clientWidth} x ${de.clientHeight} · visible ${Math.round(vv?.width ?? 0)} x ${Math.round(vv?.height ?? 0)} · viewport "${content}"`,
+      `100dvh ${dvh.offsetHeight} · 100vh ${vh.offsetHeight} · page ${de.scrollWidth} x ${de.scrollHeight} · scrolled ${Math.round(win.scrollX)}, ${Math.round(win.scrollY)}`,
       `fix: ${s.last}${s.rejected.length ? ` · left alone: ${s.rejected.join(', ')}` : ''}`,
     ].join('\n')
   }

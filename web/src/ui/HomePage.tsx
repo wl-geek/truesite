@@ -82,7 +82,7 @@ export function HomePage() {
         </video>
         <div className="home-deck">
           <a className="btn" href="/media/TrueSite-deck.pdf" download><Icon name="download" />Download the pitch deck</a>
-          <span>PDF · 16 slides: the problem, the product, the architecture and the business case</span>
+          <span>PDF · 18 slides: the problem, the product, the architecture and the business case</span>
           <a className="btn btn-youtube" href={DEMO_YOUTUBE_URL} target="_blank" rel="noopener noreferrer"><Icon name="play" />Watch the demo on YouTube</a>
           <span>The same 3:56 video, public on YouTube</span>
         </div>
