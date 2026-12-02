@@ -308,8 +308,12 @@ export function VirtualSite({ viewpointId, clutter = false, onExit }: { viewpoin
     setCoach(false)
     canvasRef.current?.focus({ preventScroll: true, focusVisible: false })
   }
+  // "Take me to the roof" wins over Turn with device, which goes off first (as in turnTo): otherwise the device would
+  // pull the view straight back down to where it points (Wai, 2 Dec). The visitor can turn it on again.
   const lookAtTheWork = () => {
     startLooking()
+    motionRef.current = null
+    setMotionOn(false)
     turnToward({ yaw: yawOf(vp.look), pitch: (vp.workPitchDeg * Math.PI) / 180 })
   }
   useEffect(() => {
