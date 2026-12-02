@@ -98,8 +98,8 @@ While the camera runs, the view is full screen with an Exit button. **Transparen
 ## Who pays and how it scales
 
 - **Who pays:** the main contractor, paid per site; the site's QA lead and engineers use it. The price is set with the pilot.
-- **Cost to serve:** about US$0.07 of Gemini per check (3.8 Flash at 2026 prices; Google's list price doubles on 1 Jan 2027). Cloud Run, Firestore and Cloud Storage add little at site scale.
-- **Pilot:** one or two Singapore contractors for 8 weeks, under US$800 of Google Cloud, measuring accuracy on real site photos (not measured yet).
+- **Cost to serve:** about US$0.07 of Gemini per check (Gemini 3.8 Flash, list prices checked Nov 2026). Cloud Run, Firestore and Cloud Storage add little at site scale.
+- **Pilot:** one or two Singapore contractors for 8 weeks, under US$800 of Google Cloud for each site, measuring accuracy on real site photos (not measured yet).
 - **Today:** one demo site, its model built into the container, a random session id per browser, and per-instance limits per IP. **Next:** sign-in and per-site teams (Firebase Auth, Firestore), IFC upload to Cloud Storage running the same converter (`bim/`) as a Cloud Run job, BCF export to the team's BIM tool, and a Gemini quota sized per customer.
 - **Scale limits to plan for:** Gemini quota is the ceiling (each check makes about 20 Gemini calls); Cloud Run adds instances on demand, and Firestore and Storage need no sizing.
 
