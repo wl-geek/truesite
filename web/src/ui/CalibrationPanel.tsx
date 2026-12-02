@@ -59,7 +59,7 @@ export function CalibrationPanel({ overlay, anchorId, qrSizeM, onClose }: Calibr
       {step === 'intro' && (
         <>
           <h2>Calibrate this camera (10 s)</h2>
-          <p>Keep the code in view and slowly tilt the phone around it, left, right, up and down. This makes the overlay more accurate on your phone.</p>
+          <p>Keep the code in view and slowly tilt the camera around it, left, right, up and down. This makes the overlay more accurate on this device.</p>
           <div className="modal-actions">
             <button type="button" className="btn" onClick={() => setStep('bar')}>Skip</button>
             <button type="button" className="btn btn-primary" onClick={() => { collector.current = null; setCount(0); setStep('collecting') }}>Start</button>

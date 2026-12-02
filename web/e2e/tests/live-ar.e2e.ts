@@ -43,7 +43,7 @@ const SITE_COPY = {
   heading: 'Live view · Life size · 1:1',
   coachTracking: 'Turn slowly on the spot and look up; point back at the code to re-align.',
   coachSearch: 'Point the camera at the QR code.',
-  coachTips: "Can't find the code. Add more light, move within about 80 cm and hold the phone steady.", // 16 cm Letter code
+  coachTips: "Can't find the code. Add more light, move within about 80 cm and hold the camera steady.", // 16 cm Letter code
   coachLookAround: 'Look around and up. Turn on the spot; point back at the code to re-align.',
   noCheck: 'This sheet shows the design where nothing is built yet, so there is nothing to check here.',
   noCheckLink: 'Try the check in the virtual demo',
@@ -619,7 +619,7 @@ test('Camera blocked: the message and the ways on', async () => {
   await openLive(page, 'P1')
   await page.getByRole('button', { name: 'Start camera', exact: true }).click()
   await expect(page.locator('.live-start [role=alert]')).toHaveText(SITE_COPY.denied, { timeout: 10_000 })
-  await expect(page.getByRole('link', { name: 'Open the model viewer' })).toHaveAttribute('href', '/model?project=site')
+  await expect(page.getByRole('link', { name: 'Open the 3D model' })).toHaveAttribute('href', '/model?project=site')
   await expect(page.getByRole('link', { name: 'Try the virtual demo' })).toHaveAttribute('href', '/samples?at=P1') // the same spot (C-05)
   await expect(page.getByRole('button', { name: 'Start camera', exact: true })).toBeEnabled()
   await page.screenshot({ path: path.join(OUT, 'camera-denied.png') })

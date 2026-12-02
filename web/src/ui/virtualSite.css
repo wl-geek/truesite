@@ -214,6 +214,8 @@
   width: 54px; height: 54px; fill: var(--orange); stroke: var(--white); stroke-width: 2.5; stroke-linejoin: round;
   filter: drop-shadow(0 6px 10px rgba(11, 31, 51, 0.35)); animation: vs-guide-bob 1.4s ease-in-out infinite;
 }
+/* Portrait: clear of the spot chip and the P1–P4 switcher, so the arrow reads as "look up", not "tap P3". */
+@media (orientation: portrait) { .vs-guide { top: 128px; } }
 @keyframes vs-guide-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 .vs-guide-card {
   pointer-events: auto; display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.96);
