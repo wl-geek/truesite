@@ -113,7 +113,7 @@ While the camera runs, the view is full screen with an Exit button. **Transparen
 - **No accounts.** Each browser gets a random session id; checks, photos and issues are visible only to that session.
 - **Audit trail.** Each stored check keeps the SHA-256 of the three images Gemini was sent, the server's receive time, the app version, the model, tokens, cost and time; a person's decision on each finding is stored with the server's time. Confidence bands (High from 0.85, Medium from 0.6) are set in one place, `web/src/check/confidence.ts`.
 - **Limits** on the deployed service:
-  - 30 checks per IP per hour on each Cloud Run instance (judges share office IPs) and 300 a day across all users
+  - 60 checks per IP per hour on each Cloud Run instance (judges share office IPs) and 600 a day across all users, raised for the judging window at deploy time (`infra/gcloud.sh`; the defaults are 30 and 300)
   - questions, issue drafts and site reports share a daily budget of 300
   - 4 MB and 4 megapixels per uploaded image
   - at most 2 Cloud Run instances
@@ -164,7 +164,7 @@ Rebuild the site model from `bim/truesite_bim/site.py` with `make models`.
 (cd bim && uv run python -m truesite_bim.site --sheets-only --base-url https://127.0.0.1:8813 --sheets-dir ../web/public/sheets)
 (cd web && npm ci && npm run build)
 cd web/e2e && npm ci && npx playwright install chromium
-npx playwright test        # starts the servers itself; the 4 skipped are 3 handheld-only tests and 1 known-bug fixme
+npx playwright test        # starts the servers itself; the 8 skipped are handheld-only tests and 1 known-bug fixme
 ```
 
 The live AR videos (about 1.7 GB, git-ignored) are made once with `web/e2e/scripts/live-ar-videos.py`; without them that project is left out. [web/e2e/README.md](web/e2e/README.md) has the details.
@@ -174,7 +174,7 @@ The live AR videos (about 1.7 GB, git-ignored) are made once with `web/e2e/scrip
 - **cosmic-ray** on `server/app/validate.py` and `server/app/severity.py`: no real mutant survives (30 did in `validate.py` before); the ones left are equivalent.
 - **Hypothesis:** 34 properties on check repair, severity, the limits, uploads and the report schemas.
 - **Schemathesis:** 4,162 generated API cases, with no 5xx and no response-schema violations.
-- **bandit, pip-audit and npm audit:** no known vulnerabilities in the server's pinned packages (Pillow 13.0.0 and the rest, re-checked 25 Nov) or the web app's runtime packages; bandit notes one low-severity `assert`. npm audit in `web/` lists 9 high advisories in puppeteer-core's browser-download helpers: a dev-only tool for `web/scripts/make-samples.mjs`, not in the image, fixed only in a major version that Dependabot will propose.
+- **bandit, pip-audit and npm audit:** no known vulnerabilities in the server's pinned packages (Pillow 13.0.0 and the rest, re-checked 2 Dec) or the web app's runtime packages; bandit notes one low-severity `assert`. npm audit in `web/` lists 10 high advisories, all under puppeteer-core and its browser-download helpers: a dev-only tool for `web/scripts/make-samples.mjs`, not in the image, fixed only in a major version that Dependabot will propose.
 
 The bugs these runs found are listed in the [17 Oct audit](docs/audit-2026-10-17.md): 41 findings, none high.
 

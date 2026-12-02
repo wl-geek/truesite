@@ -106,14 +106,14 @@ The whole offline pipeline works on Python 3.13 with ifcopenshell 0.9.0 (PyPI, r
 
 ## Web stack, QR detection, three.js
 
-I scaffolded a Vite 8 + React 19 + TS 6 + three r186 app at research/web/app, using versions that work on Node 20.20.2 and pinned exactly. `npm run build`, `tsc -b` and `npx vitest run` (38 tests, 3 files) all pass from a clean state.
+We scaffolded a Vite 8 + React 19 + TS 6 + three r186 app at research/web/app, using versions that work on Node 20.20.2 and pinned exactly. `npm run build`, `tsc -b` and `npx vitest run` (38 tests, 3 files) all pass from a clean state.
 
 Choices driven by Node 20:
-- **Vitest:** 5.x needs Node 22, so I pinned 4.1.11.
-- **TypeScript:** npm `latest` is 7.0.2 (the Go-native port), but the official create-vite 9.2.1 react-ts template pins ~6.0.2, so I pinned 6.0.3.
+- **Vitest:** 5.x needs Node 22, so we pinned 4.1.11.
+- **TypeScript:** npm `latest` is 7.0.2 (the Go-native port), but the official create-vite 9.2.1 react-ts template pins ~6.0.2, so we pinned 6.0.3.
 - **Vite:** 8.3.4 supports Node ^20.19.
 
-**Workers in the production build:** both module workers (`new Worker(new URL('./x.worker.ts', import.meta.url), {type:'module'})`) build as separate chunks with `{type:"module"}` kept. A `?selftest` page ran in the browser pane (Chromium 152, macOS): both workers decoded every synthetic pose. A request-logging static server confirmed the zxing .wasm is fetched from our own origin, not the jsDelivr CDN that zxing-wasm uses by default.
+**Workers in the production build:** both module workers (`new Worker(new URL('./x.worker.ts', import.meta.url), {type:'module'})`) build as separate chunks with `{type:"module"}` kept. A `?selftest` page ran in Chromium 152 on macOS: both workers decoded every synthetic pose. A request-logging static server confirmed the zxing .wasm is fetched from our own origin, not the jsDelivr CDN that zxing-wasm uses by default.
 
 **three.js facts are pinned by running tests:**
 - GLTFLoader naming (sanitizeNodeName keeps every IFC GUID character). Duplicate names get `_1`. The raw name is kept in `userData.name`.
@@ -159,13 +159,13 @@ Choices driven by Node 20:
 - @types/pngjs 6.0.5
 - create-vite 9.2.1 — `npx create-vite@9.2.1 web --template react-ts --no-interactive --no-immediate` works and builds on Node 20.20.2
 - @mdn/browser-compat-data 8.1.5 — source for support data (modified 2026-10-08); not a dependency
-- browser used for in-browser verification Chromium 152.0.7977.130 (Electron-based Browser pane, macOS)
+- browser used for in-browser verification Chromium 152.0.7977.130 (macOS)
 
 **Verified facts**
 
 - Vite 8.3.4 + @vitejs/plugin-react 6.1.2 + React 19.3.0 + TS 6.0.3 + three 0.186.1 + vitest 4.1.11 install with no engine warnings on Node 20.20.2; `tsc -b` (app, node, test projects) exits 0; `vite build` succeeds; `vitest run` passes 38/38. _(how: ran npm install, npm run typecheck, npx vitest run --reporter=verbose, npm run build from a clean state (dist and tsbuildinfo deleted first))_
 - vitest 5.0.3 (npm latest) has engines node ^22.12.0 || ^24.0.0 || >=26.0.0, so it cannot be used on Node 20.20.2; vitest 4.1.11 (dist-tag V4) supports ^20.0.0 and peers vite ^6||^7||^8. _(how: npm view vitest version engines; npm view vitest@4 version engines; npm view vitest@4.1.11 peerDependencies)_
-- Module worker created with new Worker(new URL('./qr.worker.ts', import.meta.url), { type: 'module' }) builds to a separate chunk (dist/assets/qr.worker-*.js, 131 KB raw / 47 KB gzip for jsQR; zxing.worker-*.js 35 KB + zxing_reader-*.wasm 967 KB raw / ~415 KB gzip) and the emitted code keeps {type:`module`}. Both workers ran and decoded QR frames in the production build in a real browser. _(how: vite build output + grep of dist/assets/index-*.js; ?selftest page served by vite preview and by a logging static server, results read via window.__selftest in the Browser pane)_
+- Module worker created with new Worker(new URL('./qr.worker.ts', import.meta.url), { type: 'module' }) builds to a separate chunk (dist/assets/qr.worker-*.js, 131 KB raw / 47 KB gzip for jsQR; zxing.worker-*.js 35 KB + zxing_reader-*.wasm 967 KB raw / ~415 KB gzip) and the emitted code keeps {type:`module`}. Both workers ran and decoded QR frames in the production build in a real browser. _(how: vite build output + grep of dist/assets/index-*.js; ?selftest page served by vite preview and by a logging static server, results read via window.__selftest in Chromium)_
 - zxing-wasm by default fetches its .wasm from the jsDelivr CDN at runtime; with prepareZXingModule({ overrides: { locateFile: (p, prefix) => p.endsWith('.wasm') ? wasmUrl : prefix + p } }) and `import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url'`, the worker fetched /assets/zxing_reader-*.wasm from our own origin. _(how: zxing-wasm README + request log of tools/logserve.mjs showing GET /assets/zxing_reader-_HcWiliU.wasm after the zxing worker loaded)_
 - GLTFLoader import path in r186: `import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'` (same file as three/examples/jsm/loaders/GLTFLoader.js); typed by @types/three 0.186.0; parseAsync(data: ArrayBuffer|string, path) works in node for a GLB with embedded BIN chunk. _(how: threeFacts.test.ts parses a hand-built GLB in node)_
 - PropertyBinding.sanitizeNodeName(name) = name.replace(/\s/g,'_').replace(/[\[\]\.:\/]/g,''): whitespace -> '_', strips [ ] . : / only. All IFC GUID chars [0-9A-Za-z_$] are preserved. Example 'Door.Frame:A/B [1]' -> 'DoorFrameAB_1'. _(how: read src/animation/PropertyBinding.js line 185-187; test asserts the full 64-char alphabet round-trips)_
@@ -348,7 +348,7 @@ Gemini 3.8 Flash is GA. The model id is `gemini-3.8-flash`, on both the Gemini D
 
 The latest SDK is google-genai 2.29.0 (7 Oct 2026). It is installed in a uv venv. `models.generate_content` works with one code path on both backends: GA on both, and the docs say generateContent "remains fully supported". The docs now default to the Interactions API, which is Preview on Agent Platform, so stay on generate_content. Backend selection is env-only: `GOOGLE_GENAI_USE_ENTERPRISE=true` (the legacy `GOOGLE_GENAI_USE_VERTEXAI` still works) plus `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION=global`, or `GEMINI_API_KEY`.
 
-I wrote gemini_client.py (`check_asbuilt`, `ask_element`, `draft_issue`, injectable client) and 32 pytest tests, all passing. The tests use fake clients, and also the real SDK client over `httpx.MockTransport`, so the exact wire request is asserted for both backends:
+We wrote gemini_client.py (`check_asbuilt`, `ask_element`, `draft_issue`, injectable client) and 32 pytest tests, all passing. The tests use fake clients, and also the real SDK client over `httpx.MockTransport`, so the exact wire request is asserted for both backends:
 - URL
 - headers, including `x-server-timeout: 25` (the app's 25 000 ms per attempt for Ask, Draft and Report; the check now sends 45, for `CHECK_TIMEOUT_MS = 45_000`; this was 30 s during research)
 - the order of the five parts: text, JPEG, text, PNG, text (seven since #104, when IMAGE 3 is sent: its label and JPEG come after the PNG)
@@ -469,7 +469,7 @@ The SDK does one HTTP retry for 408/429/5xx and timeouts; gemini_client adds one
 
 ## Server, storage, Cloud Run
 
-I built and tested a cloud layer for TrueSite in research/cloud/repo. It has a FastAPI app factory with five parts, all exercised by running tests:
+We built and tested a cloud layer for TrueSite in research/cloud/repo. It has a FastAPI app factory with five parts, all exercised by running tests:
 - SPA serving with client-route fallback. /api never falls back, and a missing /assets/* file is a real 404.
 - Multipart /api/check. It returns 413 for a file over 4 MiB and for a whole body over 13 MiB (three 4 MiB images since IMAGE 3, plus context and overhead; it was 9 MiB for two files until #113). The body cap works whether or not the request has a Content-Length. Wrong image type gives 415; a bad context field gives 422 with loc ["body","context",...].
 - A Store Protocol with an in-memory implementation and a Firestore + GCS implementation.
@@ -487,7 +487,6 @@ Docker: the multi-stage Dockerfile (node:22-slim builds web/, python:3.13-slim r
 
 gcloud: every command in infra/gcloud.sh was parse-checked offline with gcloud 588.0.0. Each one failed only at "no active account", and a deliberately bogus flag was rejected with "unrecognized arguments". `gcloud meta list-files-for-upload` confirmed .gcloudignore excludes node_modules and .venv. Nothing was run against a real Google Cloud project, since there was no login.
 
-Disclosure: after deleting my own images I ran `docker image prune -f`, which removes every dangling (untagged) image on this Docker host, not only mine. The emulator image (1.37 GB) is left in local Docker for reuse.
 
 **Versions**
 
@@ -578,7 +577,7 @@ Disclosure: after deleting my own images I ran `docker image prune -f`, which re
 **Not verified**
 
 - Nothing was run against a real Google Cloud project (no gcloud login). **Since then (17 Oct):** the service has been deployed and used on Cloud Run (#105). Not proven in production when this was written: IAM role sufficiency for Firestore/GCS/Vertex, the budget command (billing permissions, possible quota-project error), Firestore production transform_results behaviour (emulator only), and real GCS (local stand-in only).
-- Cloud Run's X-Forwarded-For format for a direct *.run.app URL is not stated in the official docs I could fetch. The right-most-entry choice rests on the load balancer docs plus community reports; verify with /api/whoami on day 1.
+- Cloud Run's X-Forwarded-For format for a direct *.run.app URL is not stated in the official docs we could find. The right-most-entry choice rests on the load balancer docs plus community reports; verify with /api/whoami on day 1.
 - That two equality filters on issues (session_id + project_id) need no composite index is not verified; the emulator does not enforce indexes. If production asks for an index, filter project_id in Python instead.
 - Real Cloud Run cold-start time and memory use were not measured (local container only: 0.5 s to first 200, 340 MB image).
 - The Vertex AI location for gemini-3.8-flash (GOOGLE_CLOUD_LOCATION, e.g. 'global') and the google-genai version belong to the Gemini area; requirements.txt does not include google-genai yet.

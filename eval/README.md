@@ -85,3 +85,9 @@ Runs vary a lot, and P3 alone has gone from 0 to 3 of 4. Read single runs as rou
 **Still missed:** column C1 from P1, a 60 cm shift straight away from the camera (0 of 5; from P2 the same shift is sideways and was caught 4 of 5 times). Column C2 from P3, far and partly hidden: 0 of 5, three times as "can't judge". Beam C2–D2 from P2: 1 of 5. The false alarms were spread over 8 elements, none more than twice in 20 checks.
 
 The second look is `server/app/verify.py` (README, How it works, step 5). These runs predate the 6-second cap on close-ups still out after the first look.
+
+## 5. Two looks behind every flag (simulated as-built, 29 Nov 2026)
+
+The setting the service runs now: a first-look flag stands only when a close-up of that element agrees, and the larger columns get a close-up of their own. Over 40 live checks (5 sweeps of P1–P4, clean and with clutter mode on), Gemini found **137 of 140** planted defects per view, with **11 false alarms in 990 element comparisons**, in about 17 to 19 s and about 7 US cents per check. With clutter on, all 70 were found, and 9 of the 11 false alarms came from that run. The full table, the misses and the raw check logs are in [`runs/README.md`](runs/README.md).
+
+These are photos of the simulated site with defects planted on purpose, chosen to be visible from the QR spots. They are not accuracy on a real site, which the pilot will measure.

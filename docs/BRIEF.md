@@ -1,5 +1,7 @@
 # TrueSite — Brief for anyone joining the build
 
+> Team brief written in October for the first round. The current state, numbers and links are in the [README](../README.md).
+
 Read this first, then `DEVELOPMENT.md` (how to work), the [design spec](specs/2026-10-11-truesite-design.md) (the detailed PRD) and the [interface contract](plans/2026-10-11-truesite-contract.md) (binding names, schemas, versions).
 
 ## 1. The competition
@@ -44,7 +46,7 @@ Read this first, then `DEVELOPMENT.md` (how to work), the [design spec](specs/20
 
 ## 3. Reference video (what "good" looks like for the base experience)
 
-Wai found a 13-second screen recording of a commercial construction-AR app on a stadium site. It's third-party footage, so it lives in the private repo `wl-geek/truesite-private`, never here. To get it, from this repo's root run `gh repo clone wl-geek/truesite-private capture` (`capture/` is git-ignored). What it shows:
+Wai found a 13-second screen recording of a commercial construction-AR app on a stadium site. It's third-party footage, so it is kept out of this public repository (`capture/` is git-ignored). What it shows:
 
 1. **Marker placement.** A printed QR code is taped (orange tape) to a concrete core or column.
    - On-screen card: *"Scan Marker to Place Model. Approach the Marker until you see the progress circle. Complete the progress circle by shifting from left to right, to view the Marker from a range of angles."*
@@ -93,9 +95,9 @@ The start page shows one project, `site`: a two-storey building under constructi
 |---|---|---|
 | Deployed Cloud Run URL. The as-built check in the virtual demo with live Gemini (off on the site sheets), with the ready-made views as the fallback. Live AR camera overlay on iPad, iPhone and Android: P1–P4 at 1:1, D1 at 1:100. Ask. Issues drafted from a finding, in the crew's language, and saved (there has been no Issues page since #75). The site report. The iPad P1–P4 shoot. README, deck and video. | Android Start AR and Walk inside (Quick Look) verified on a device; both stay behind `?xr=1`. Overlay accuracy measured on a device. Labelled real photos (#9). Voice question. BCF export. | Native apps, VR, user IFC upload, logins, offline mode, survey-grade accuracy claims |
 
-## 6. Current state (18 Oct)
+## 6. State at the October submission (18 Oct)
 
-Submitted: the deployed service (https://truesite-1067044308557.asia-southeast1.run.app), the 3:15 demo video (https://youtu.be/M8zh02kMtk4), the deck (`docs/TrueSite-deck.pdf`) and this repository. The README has the current device status, accuracy and test results.
+For the Grand Finale (4 Dec) the demo video is the 3:56 cut, https://youtu.be/Vt63z7iUrL8; the README has everything since. In October we submitted: the deployed service (https://truesite-1067044308557.asia-southeast1.run.app), the 3:15 demo video (https://youtu.be/M8zh02kMtk4), the deck (`docs/TrueSite-deck.pdf`) and this repository. The README has the current device status, accuracy and test results.
 
 ## 7. How we work
 
