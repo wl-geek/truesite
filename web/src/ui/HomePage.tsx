@@ -1,4 +1,4 @@
-import { useEffect, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { virtualDemoPathFor } from '../router'
 import { AboutSection } from './AboutSection'
 import { Link } from './Link'
@@ -8,6 +8,7 @@ import { isNavId, type NavId } from './navSections'
 import { CODE_HEIGHT_M, compass, SITE_VIEWPOINTS, STAND_OFF_M } from './siteViewpoints'
 import { goToSection } from './TopBar'
 import { ViewpointPlan } from './ViewpointPlan'
+import { watchVideoStart } from './videoStart'
 import './home.css'
 
 type SectionId = NavId | 'demo'
@@ -19,6 +20,41 @@ function jumpTo(id: SectionId) {
     e.preventDefault()
     goToSection(id)
   }
+}
+
+/**
+ * The demo video, encoded the way iPads and iPhones expect: H.264 High 4.1, tagged BT.709 throughout. An iPad never
+ * started the first web copy (Remotion's export: level 5.0, sRGB transfer, no colour box; 2 Dec). `?v=2` is a new
+ * address for the new file, so a browser can't reuse anything it kept from the old one.
+ */
+const DEMO_VIDEO_SRC = '/media/truesite-demo.mp4?v=2'
+
+/** The demo video; if a device never starts it, a line under it offers the same cut on YouTube (videoStart.ts). */
+function DemoVideo() {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const sourceRef = useRef<HTMLSourceElement>(null)
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    return watchVideoStart(video, sourceRef.current, setStuck)
+  }, [])
+  return (
+    <>
+      <video ref={videoRef} className="home-video" controls playsInline preload="none" poster="/media/truesite-demo-poster.jpg" width={1920} height={1080}>
+        <source ref={sourceRef} src={DEMO_VIDEO_SRC} type="video/mp4" />
+        <track kind="captions" src="/media/truesite-demo.vtt" srcLang="en" label="English" />
+      </video>
+      <div role="status">
+        {stuck && (
+          <p className="home-video-help">
+            The video hasn't started on this device.{' '}
+            <a href={DEMO_YOUTUBE_URL} target="_blank" rel="noopener noreferrer">Watch the same 3:56 cut on YouTube</a>.
+          </p>
+        )}
+      </div>
+    </>
+  )
 }
 
 /**
@@ -76,10 +112,7 @@ export function HomePage() {
             </p>
           </div>
         </div>
-        <video className="home-video" controls playsInline preload="none" poster="/media/truesite-demo-poster.jpg" width={1920} height={1080}>
-          <source src="/media/truesite-demo.mp4" type="video/mp4" />
-          <track kind="captions" src="/media/truesite-demo.vtt" srcLang="en" label="English" />
-        </video>
+        <DemoVideo />
         <div className="home-deck">
           <a className="btn" href="/media/TrueSite-deck.pdf" download><Icon name="download" />Download the pitch deck</a>
           <span>PDF · 18 slides: the problem, the product, the architecture and the business case</span>

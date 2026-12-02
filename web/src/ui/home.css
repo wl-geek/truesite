@@ -59,6 +59,8 @@
   .home-deck .btn { justify-self: stretch; justify-content: flex-start; }
   .home-deck span { margin-bottom: 0; }
 }
+.home-video-help { margin: 12px 0 0; padding: 10px 14px; border-left: 4px solid var(--orange); border-radius: 8px; background: var(--white); color: var(--ink); font-size: 15px; }
+.home-video-help a { color: var(--steel); font-weight: 600; }
 .home-video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius); background: var(--ink); box-shadow: 0 12px 36px rgba(11, 31, 51, 0.18); }
 .home-proof { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--home-ink-soft); font-size: 14px; }
 .home-proof li { display: inline-flex; align-items: center; gap: 6px; }
